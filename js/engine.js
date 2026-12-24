@@ -39,10 +39,10 @@
     return { x: d * Math.sin(a * DEG), z: d * Math.cos(a * DEG) };
   };
   E.DIFF = {
-    rookie: { label: 'Rookie 新秀', time: 1.75, pci: 1.3, win: 1.5, cpu: -12 },
-    veteran: { label: 'Veteran 老將', time: 1.45, pci: 1.15, win: 1.25, cpu: -4 },
-    allstar: { label: 'All-Star 明星', time: 1.2, pci: 1.0, win: 1.0, cpu: 4 },
-    legend: { label: 'Legend 傳奇', time: 1.0, pci: 0.9, win: 0.85, cpu: 10 },
+    rookie: { label: 'Rookie 新秀', time: 1.95, pci: 1.3, win: 1.5, cpu: -12 },
+    veteran: { label: 'Veteran 老將', time: 1.68, pci: 1.15, win: 1.25, cpu: -4 },
+    allstar: { label: 'All-Star 明星', time: 1.38, pci: 1.0, win: 1.0, cpu: 4 },
+    legend: { label: 'Legend 傳奇', time: 1.12, pci: 0.9, win: 0.85, cpu: 10 },
   };
   E.fieldName = s => (s < -15 ? 'left' : s > 15 ? 'right' : 'center');
   E.fieldZh = s => (s < -15 ? '左外野' : s > 15 ? '右外野' : '中外野');

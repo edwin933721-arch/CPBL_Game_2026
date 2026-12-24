@@ -1453,13 +1453,13 @@
     const showPci = isBatting && ['bat_wait', 'windup', 'flight'].includes(state);
     const showTarget = isPitching && (state === 'pitch_aim' || state === 'pitch_meter');
     const effPower = showPci && (powerMode || shiftHeld);
-    // Progressive Power Pros pitch landing prediction (starts subtle & early-line, converges late to true spot!)
+    // Progressive Power Pros pitch landing prediction (readable early line, converges smoothly to true spot!)
     let landingRing = null;
     if (isBatting && state === 'flight' && curPitch) {
-      const revMap = { rookie: 0.28, veteran: 0.38, allstar: 0.48, legend: 0.58 };
-      const lockMap = { rookie: 0.86, veteran: 0.92, allstar: 0.96, legend: 0.99 };
-      const revU = revMap[game.opt.difficulty] != null ? revMap[game.opt.difficulty] : 0.38;
-      const lockU = lockMap[game.opt.difficulty] != null ? lockMap[game.opt.difficulty] : 0.92;
+      const revMap = { rookie: 0.18, veteran: 0.25, allstar: 0.36, legend: 0.48 };
+      const lockMap = { rookie: 0.84, veteran: 0.90, allstar: 0.95, legend: 0.98 };
+      const revU = revMap[game.opt.difficulty] != null ? revMap[game.opt.difficulty] : 0.25;
+      const lockU = lockMap[game.opt.difficulty] != null ? lockMap[game.opt.difficulty] : 0.90;
       if (flightU >= revU && flightU <= 1.12) {
         const p = E.clamp((flightU - revU) / Math.max(0.05, lockU - revU), 0, 1);
         const c = p * p * (3 - 2 * p);
@@ -1485,6 +1485,7 @@
       ball: (state === 'flight') ? ballPos : null,
       ballTrail: (state === 'flight') ? ballTrail : null,
       ballTrailColor: curPitch ? (E.PITCHES[curPitch.type]?.color || '#ffffff') : '#ffffff',
+      flightU: (state === 'flight') ? flightU : null,
       radarKmh: lastPitchCall ? lastPitchCall.kmh : null,
       shake: camShake,
       swing: swingAnim,

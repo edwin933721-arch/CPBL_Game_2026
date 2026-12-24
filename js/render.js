@@ -996,27 +996,47 @@
       }
     }
 
-    // Crisp hollow converging pitch landing prediction ring (ZERO dark fill!)
+    // Bold high-contrast converging pitch target indicator (dark backdrop + glowing ring + 4 outer ticks!)
     if (st.landingRing) {
       const lr = st.landingRing;
       const p = cam.proj(lr.x, lr.y, 0);
       if (p) {
         const prog = E.clamp(lr.p != null ? lr.p : lr.u, 0, 1);
-        const sweet = lr.u >= 0.88 && lr.u <= 1.06;
-        const ringCol = sweet ? '#ffd740' : (lr.color || '#ffffff');
-        const rInner = 13;
-        const rOuter = rInner + (1 - prog) * 26;
+        const sweet = lr.u >= 0.84 && lr.u <= 1.08;
+        const ringCol = sweet ? '#ffd740' : (lr.color || '#00e5ff');
+        const rInner = 16;
+        const rOuter = rInner + (1 - prog) * 30;
         ctx.save();
-        ctx.globalAlpha = 0.28 + prog * 0.65;
-        ctx.strokeStyle = sweet ? '#ffd740' : ringCol;
-        ctx.lineWidth = sweet ? 2.4 : 1.7;
+        // Inner bullseye ring (always crisp with dark backing so it pops against dark AND turf)
+        ctx.globalAlpha = 0.35 + prog * 0.6;
+        ctx.fillStyle = sweet ? 'rgba(255,215,64,0.22)' : 'rgba(255,255,255,0.20)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = sweet ? '#ffd740' : '#ffffff'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2); ctx.stroke();
+        // 4 sharp N/S/E/W bullseye ticks
+        const t0 = rInner + 2, t1 = rInner + 9;
+        ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.moveTo(p.x - t1, p.y); ctx.lineTo(p.x - t0, p.y);
+        ctx.moveTo(p.x + t0, p.y); ctx.lineTo(p.x + t1, p.y);
+        ctx.moveTo(p.x, p.y - t1); ctx.lineTo(p.x, p.y - t0);
+        ctx.moveTo(p.x, p.y + t0); ctx.lineTo(p.x, p.y + t1);
+        ctx.stroke();
+        ctx.strokeStyle = sweet ? '#ffd740' : '#ffffff'; ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(p.x - t1, p.y); ctx.lineTo(p.x - t0, p.y);
+        ctx.moveTo(p.x + t0, p.y); ctx.lineTo(p.x + t1, p.y);
+        ctx.moveTo(p.x, p.y - t1); ctx.lineTo(p.x, p.y - t0);
+        ctx.moveTo(p.x, p.y + t0); ctx.lineTo(p.x, p.y + t1);
+        ctx.stroke();
+        // Outer shrinking timing ring
+        ctx.globalAlpha = 0.45 + prog * 0.55;
+        ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = sweet ? 6.4 : 5.2;
         ctx.beginPath(); ctx.arc(p.x, p.y, rOuter, 0, Math.PI * 2); ctx.stroke();
-        if (prog > 0.35) {
-          ctx.globalAlpha = (prog - 0.35) * 1.1;
-          ctx.strokeStyle = sweet ? '#fff8cc' : 'rgba(255,255,255,0.75)';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2); ctx.stroke();
-        }
+        ctx.strokeStyle = ringCol; ctx.lineWidth = sweet ? 4.2 : 3.2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rOuter, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       }
     }
@@ -1092,6 +1112,79 @@
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(st.stealLabel || '🏃 STEAL ARMED', 353, 573);
       ctx.restore();
+    }
+
+    // Razor-sharp 2D broadcast baseball + spinning crimson seams + release flash + tapered trail (ALWAYS on top!)
+    if (st.ball) {
+      const bp = cam.proj(st.ball.x, st.ball.y, st.ball.z);
+      const sh = cam.proj(st.ball.x, 0, st.ball.z);
+      if (sh && st.ball.z < 58) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.34)';
+        const srx = E.clamp(5 + (1 - st.ball.z / 56) * 8, 4, 14);
+        ctx.beginPath(); ctx.ellipse(sh.x, sh.y, srx, srx * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      if (bp) {
+        const tc = st.ballTrailColor || '#00e5ff';
+        const trail = st.ballTrail || [];
+        // Luminous tapered comet trail showing exact pitch break arc
+        if (trail.length > 0) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          const pts = trail.concat([st.ball]);
+          for (let i = 1; i < pts.length; i++) {
+            const p0 = cam.proj(pts[i - 1].x, pts[i - 1].y, pts[i - 1].z);
+            const p1 = cam.proj(pts[i].x, pts[i].y, pts[i].z);
+            if (!p0 || !p1) continue;
+            const a = i / (pts.length - 1);
+            ctx.globalAlpha = a * 0.45;
+            ctx.strokeStyle = tc;
+            ctx.lineWidth = Math.max(2, a * 12);
+            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+            ctx.globalAlpha = a * 0.65;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = Math.max(1, a * 4.5);
+            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+          }
+          ctx.restore();
+        }
+        // Release flash out of pitcher's hand so eye locks on immediately!
+        if (st.flightU != null && st.flightU < 0.22) {
+          const fu = st.flightU / 0.22;
+          ctx.save();
+          ctx.globalAlpha = (1 - fu) * 0.85;
+          ctx.strokeStyle = '#fff5c0';
+          ctx.lineWidth = 3.2 * (1 - fu * 0.5);
+          ctx.beginPath(); ctx.arc(bp.x, bp.y, 12 + fu * 26, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        // Pure luminous white baseball + dark contrast rim + animated crimson seams!
+        const r = E.clamp(7.5 + (1 - st.ball.z / 56) * 13.5, 7.5, 21.5);
+        ctx.save();
+        // Outer white halo
+        ctx.fillStyle = 'rgba(255,255,255,0.42)';
+        ctx.beginPath(); ctx.arc(bp.x, bp.y, r + 4.5, 0, Math.PI * 2); ctx.fill();
+        // Sphere body with dark contrast rim
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(bp.x, bp.y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.72)'; ctx.lineWidth = 1.6;
+        ctx.stroke();
+        // Spinning crimson seams clipped cleanly to ball sphere
+        ctx.beginPath(); ctx.arc(bp.x, bp.y, r - 0.8, 0, Math.PI * 2); ctx.clip();
+        const spin = (st.flightU || 0) * Math.PI * 7;
+        ctx.translate(bp.x, bp.y);
+        ctx.rotate(spin);
+        ctx.strokeStyle = '#d32f2f';
+        ctx.lineWidth = Math.max(1.4, r * 0.14);
+        ctx.beginPath();
+        ctx.arc(-r * 0.72, 0, r * 0.65, -Math.PI * 0.42, Math.PI * 0.42);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(r * 0.72, 0, r * 0.65, Math.PI * 0.58, Math.PI * 1.42);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // pitching target reticle

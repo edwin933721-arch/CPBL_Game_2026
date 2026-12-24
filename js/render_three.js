@@ -1725,27 +1725,9 @@
       RT.mitt.visible = false;
     }
 
-    RT.ballMesh.visible = !!st.ball;
-    if (st.ball) {
-      RT.ballMesh.position.set(tx(st.ball.x), st.ball.y, st.ball.z);
-      RT.ballMesh.rotation.x = st.ball.z * 0.65;
-      RT.ballMesh.scale.setScalar(1.12);
-    }
-    const trail = st.ballTrail || [];
-    const tc = st.ballTrailColor || '#ffffff';
-    RT.trailPool.forEach((tm, i) => {
-      if (i < trail.length - 1 && st.ball) {
-        const pt = trail[i];
-        tm.visible = true;
-        tm.position.set(tx(pt.x), pt.y, pt.z);
-        tm.material.color.set(tc);
-        const a = (i + 1) / trail.length;
-        tm.material.opacity = a * 0.50;
-        tm.scale.setScalar(0.55 + a * 0.65);
-      } else {
-        tm.visible = false;
-      }
-    });
+    // Catcher-view ball & trail are drawn razor-sharp on the 2D broadcast overlay (no ACES darkening/double-edge)
+    RT.ballMesh.visible = false;
+    RT.trailPool.forEach(tm => { tm.visible = false; });
 
     RT.renderer.render(RT.scene, RT.camera);
   };

@@ -278,11 +278,17 @@
     const brim = cast(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.44), mAccent));
     brim.position.set(0, 5.72, isBatter ? 0.36 : -0.42); g.add(brim);
 
-    // Legs & cleats
-    const lLeg = mkCyl(0.36, 0.25, 2.85, mPants); lLeg.position.set(-0.44, 1.52, 0); g.add(lLeg);
-    const rLeg = mkCyl(0.36, 0.25, 2.85, mPants); rLeg.position.set(0.44, 1.52, 0); g.add(rLeg);
-    const lCleat = mkSph(0.27, mCleat); lCleat.scale.set(1.0, 0.65, 1.45); lCleat.position.set(-0.44, 0.14, isBatter ? 0.1 : -0.1); g.add(lCleat);
-    const rCleat = mkSph(0.27, mCleat); rCleat.scale.set(1.0, 0.65, 1.45); rCleat.position.set(0.44, 0.14, isBatter ? 0.1 : -0.1); g.add(rCleat);
+    // Legs & cleats on hip pivots so pitchers kick legs and fielders/runners truly sprint!
+    const makeLeg = (sx) => {
+      const lp = new THREE.Group();
+      lp.position.set(sx * 0.44, 2.95, 0);
+      const leg = mkCyl(0.36, 0.25, 2.82, mPants); leg.position.y = -1.42; lp.add(leg);
+      const cleat = mkSph(0.27, mCleat); cleat.scale.set(1.0, 0.65, 1.45); cleat.position.set(0, -2.8, isBatter ? 0.1 : -0.1); lp.add(cleat);
+      g.add(lp);
+      return lp;
+    };
+    const lLegPivot = makeLeg(-1);
+    const rLegPivot = makeLeg(1);
 
     // Rounded deltoid shoulders & arms
     const makeArm = (sx, isGlove) => {
@@ -310,7 +316,7 @@
       rArmPivot.add(batPivot);
     }
 
-    g.userData = { mJersey, mAccent, lArmPivot, rArmPivot, lLeg, rLeg, batPivot, pelvis, head, cap };
+    g.userData = { mJersey, mAccent, lArmPivot, rArmPivot, lLegPivot, rLegPivot, batPivot, pelvis, torso, chest, head, cap };
     return g;
   }
 
@@ -520,7 +526,43 @@
       landRing.rotation.x = -Math.PI / 2; landRing.position.y = 0.25; landRing.visible = false;
       scene.add(landRing); RT.landRing = landRing;
 
-      // Zero-404 manifest-driven optional .glb loader
+      // Zero-404 manifest-driven optional .glb loader WITH full AnimationMixer mocap support
+      RT.mixers = {};
+      function fitGLB(model, targetH) {
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3(); box.getSize(size);
+        const s = size.y > 0.001 ? targetH / size.y : 1;
+        model.scale.setScalar(s);
+        model.updateMatrixWorld(true);
+        const box2 = new THREE.Box3().setFromObject(model);
+        model.position.y -= box2.min.y;
+        model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        return model;
+      }
+      function pickClip(clips, words) {
+        if (!clips || !clips.length) return null;
+        const low = c => (c.name || '').toLowerCase();
+        for (const w of words) { const f = clips.find(c => low(c).includes(w)); if (f) return f; }
+        return clips[0];
+      }
+      function setupCharacterMixer(key, gltf, actionWords, idleWords) {
+        const model = fitGLB(gltf.scene, 6.1);
+        const wrapper = new THREE.Group();
+        wrapper.add(model);
+        scene.add(wrapper);
+        if (gltf.animations && gltf.animations.length) {
+          const mixer = new THREE.AnimationMixer(model);
+          const actClip = pickClip(gltf.animations, actionWords);
+          const idleClip = pickClip(gltf.animations, idleWords);
+          const actAction = actClip ? mixer.clipAction(actClip) : null;
+          if (actAction) { actAction.play(); actAction.paused = true; }
+          const idleAction = (idleClip && idleClip !== actClip) ? mixer.clipAction(idleClip) : null;
+          RT.mixers[key] = { mixer, actClip, actAction, idleAction };
+        }
+        return wrapper;
+      }
+
       if (THREE.GLTFLoader && root.fetch) {
         fetch('assets/models/manifest.json').then(r => r.ok ? r.json() : null).then(man => {
           if (!man) return;
@@ -534,14 +576,15 @@
           }
           if (man.pitcher) {
             loader.load(man.pitcher, gltf => {
-              gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-              RT.pitcher.visible = false; RT.pitcherGLB = gltf.scene; scene.add(gltf.scene);
+              RT.pitcher.visible = false;
+              RT.pitcherGLB = setupCharacterMixer('pitcher', gltf, ['pitch', 'windup', 'throw'], ['idle', 'ready']);
+              RT.pitcherGLB.rotation.y = Math.PI; // face home plate (-Z)
             });
           }
           if (man.batter) {
             loader.load(man.batter, gltf => {
-              gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-              RT.batter.visible = false; RT.batterGLB = gltf.scene; scene.add(gltf.scene);
+              RT.batter.visible = false;
+              RT.batterGLB = setupCharacterMixer('batter', gltf, ['swing', 'hit', 'bat', 'strike'], ['idle', 'ready']);
             });
           }
         }).catch(() => {});
@@ -585,11 +628,33 @@
       const ph = st.pitcherPhase || 0;
       const pObj = RT.pitcherGLB || RT.pitcher;
       pObj.visible = true;
-      pObj.position.set(0, 0.83, 60.5 - Math.max(0, ph - 0.5) * 5);
-      if (!RT.pitcherGLB) {
+      const pStrideZ = Math.max(0, Math.min(1, (ph - 0.35) / 0.45)) * 5.2;
+      pObj.position.set(0, 0.83, 60.5 - pStrideZ);
+      if (RT.pitcherGLB && RT.mixers.pitcher && RT.mixers.pitcher.actAction) {
+        // Scrub Mixamo/mocap pitch animation directly to pitcherPhase (0..1)
+        const mx = RT.mixers.pitcher;
+        mx.actAction.paused = false;
+        mx.actAction.time = E.clamp(ph, 0, 1) * mx.actClip.duration;
+        mx.mixer.update(0);
+        mx.actAction.paused = true;
+        RT.pitcherGLB.scale.x = hand < 0 ? -1 : 1;
+      } else if (!RT.pitcherGLB) {
         applyTeamColors(RT.pitcher, g.fld);
-        RT.pitcher.userData.lArmPivot.rotation.x = -ph * 2.1 * (hand > 0 ? 1 : 0.45);
-        RT.pitcher.userData.rArmPivot.rotation.x = -ph * 2.1 * (hand < 0 ? 1 : 0.45);
+        const u = RT.pitcher.userData;
+        // Full-body kinetic pitching chain: leg lift -> coil -> stride -> arm whip -> follow-through
+        const kick = ph < 0.35 ? (ph / 0.35) : (ph < 0.7 ? 1 - (ph - 0.35) / 0.35 : 0);
+        const coil = ph < 0.5 ? Math.sin((ph / 0.5) * Math.PI * 0.5) * 0.45 : 0.45 - Math.min(1, (ph - 0.5) / 0.4) * 1.1;
+        const lean = ph < 0.65 ? -0.1 * kick : Math.min(0.42, (ph - 0.65) * 1.25);
+        const whip = ph < 0.45 ? 0 : Math.min(1, (ph - 0.45) / 0.45);
+        RT.pitcher.rotation.set(-lean, hand * coil, 0);
+        const tArm = hand > 0 ? u.lArmPivot : u.rArmPivot;
+        const gArm = hand > 0 ? u.rArmPivot : u.lArmPivot;
+        const leadLeg = hand > 0 ? u.rLegPivot : u.lLegPivot;
+        const plantLeg = hand > 0 ? u.lLegPivot : u.rLegPivot;
+        tArm.rotation.set(-0.55 - whip * 3.1 + (ph > 0.85 ? (ph - 0.85) * 2.5 : 0), 0, hand * (-0.35 - Math.sin(whip * Math.PI) * 0.55));
+        gArm.rotation.set(-0.8 + kick * 0.4 - whip * 0.5, 0, hand * 0.32);
+        leadLeg.rotation.set(-kick * 1.35 + (ph > 0.6 ? Math.min(0.65, (ph - 0.6) * 1.8) : 0), 0, 0);
+        plantLeg.rotation.set(ph > 0.65 ? -Math.min(0.5, (ph - 0.65) * 1.4) : 0, 0, 0);
       }
 
       const side = g.batSide();
@@ -597,14 +662,30 @@
       const bObj = RT.batterGLB || RT.batter;
       bObj.visible = true;
       bObj.position.set(tx(sx * 3.05), 0, 0.65);
-      if (!RT.batterGLB) {
+      if (RT.batterGLB && RT.mixers.batter && RT.mixers.batter.actAction) {
+        const mx = RT.mixers.batter;
+        RT.batterGLB.rotation.y = sx * Math.PI * 0.42;
+        RT.batterGLB.scale.x = sx < 0 ? -1 : 1;
+        const sw = st.swing == null ? 0.02 : Math.min(1, st.swing);
+        mx.actAction.paused = false;
+        mx.actAction.time = sw * mx.actClip.duration;
+        mx.mixer.update(0);
+        mx.actAction.paused = true;
+      } else if (!RT.batterGLB) {
         applyTeamColors(RT.batter, g.bat);
-        // Natural sideways batting stance with hands gripping bat behind the shoulder
+        const u = RT.batter.userData;
         const sw = st.swing == null ? 0 : Math.min(1, st.swing);
-        RT.batter.rotation.y = sx * (Math.PI * 0.36 - sw * 1.1);
-        RT.batter.userData.lArmPivot.rotation.set(-2.05 + sw * 1.1, 0, sx * 0.25);
-        RT.batter.userData.rArmPivot.rotation.set(-2.05 + sw * 1.1, 0, -sx * 0.25);
-        RT.batter.userData.batPivot.rotation.set(0.55 + sw * 1.35, 0, sx * (0.18 - sw * 0.9));
+        const waggle = st.swing == null ? Math.sin(swayT * 4.2) * 0.08 : 0;
+        const breathe = st.swing == null ? Math.sin(swayT * 2.1) * 0.03 : 0;
+        const stride = sw < 0.25 ? sw * 4 : 1;
+        // Full-body kinetic batting chain: subtle waggle -> stride -> hip turn -> hands slot -> whip -> follow-through
+        RT.batter.rotation.y = sx * (Math.PI * 0.38 - sw * 1.38);
+        RT.batter.rotation.x = 0.05 + breathe + Math.sin(sw * Math.PI) * 0.1;
+        u.lLegPivot.rotation.set(stride * sx * 0.28, 0, 0);
+        u.rLegPivot.rotation.set(-stride * sx * 0.28, 0, 0);
+        u.lArmPivot.rotation.set(-2.05 + sw * 1.35 + waggle * 0.5, 0, sx * (0.28 - sw * 0.22));
+        u.rArmPivot.rotation.set(-2.05 + sw * 1.35 + waggle * 0.5, 0, -sx * (0.25 - sw * 0.2));
+        u.batPivot.rotation.set(0.55 + sw * 1.55 + waggle, 0, sx * (0.2 - sw * 1.05));
       }
       RT.mitt.visible = !!st.mitt;
       if (st.mitt) RT.mitt.position.set(tx(st.mitt.x), st.mitt.y, -1.6);
@@ -687,18 +768,32 @@
     }
 
     let pi = 0;
+    function poseRunner(rig, moving, time) {
+      const u = rig.userData;
+      if (!u || !u.lLegPivot) return;
+      const s = moving ? Math.sin(time * 15) * 0.85 : 0;
+      u.lLegPivot.rotation.x = s; u.rLegPivot.rotation.x = -s;
+      u.lArmPivot.rotation.x = -s * 0.8; u.rArmPivot.rotation.x = s * 0.8;
+      rig.rotation.x = moving ? 0.14 : 0;
+    }
     for (const f of anim.field) {
       const rig = RT.fieldPool[pi++]; if (!rig) break;
       const k = keyAt(anim.fielders[f.pos], t);
+      const active = f.pos === anim.fielder && t > 0.15;
+      const moving = active && anim.catchT && t < anim.catchT;
       applyTeamColors(rig, st.fldTeam);
       rig.position.set(tx(k.x), 0, k.z);
+      poseRunner(rig, moving, t);
       rig.visible = true;
     }
     for (const r of anim.runners) {
       const rig = RT.fieldPool[pi++]; if (!rig) break;
       const k = keyAt(r.keys, t);
+      const end = r.keys[r.keys.length - 1].t, start = r.keys[0].t;
+      const moving = t > start && t < end;
       applyTeamColors(rig, st.batTeam);
       rig.position.set(tx(k.x), 0, k.z);
+      poseRunner(rig, moving, t);
       rig.visible = true;
     }
     for (; pi < RT.fieldPool.length; pi++) RT.fieldPool[pi].visible = false;

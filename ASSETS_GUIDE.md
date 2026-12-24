@@ -43,6 +43,17 @@ sh setup_three.sh
 | `assets/models/pitcher.glb` | 帶骨架動畫的 3D 投手 | Mixamo（下載 `Baseball Pitching` 轉 `.glb`） |
 | `assets/models/batter.glb` | 帶骨架動畫的 3D 打者 | Mixamo（下載 `Baseball Strike / Swing` 轉 `.glb`） |
 
+### 5 分鐘從 Mixamo 下載真人動態捕捉動作（免費）
+1. 打開 **https://www.mixamo.com**（用免費 Adobe 帳號登入）。
+2. 左側 **Characters** 選一個運動員/人形角色（例如 `Y Bot` 或 `Remy`）。
+3. 上方 **Animations** 搜尋：
+   - **投手**：搜尋 **`Baseball Pitching`**（選 `In Place`），點 **Download**（Format 選 `FBX Binary`、`With Skin`）。
+   - **打者**：搜尋 **`Baseball Hit`** 或 **`Baseball Strike`**，點 **Download**（`FBX Binary`、`With Skin`）。
+4. 把下載的 `.fbx` 用免費線上轉檔（或 Blender：`File → Import → FBX` → `File → Export → glTF 2.0 (.glb)`）轉成：
+   - `assets/models/pitcher.glb`
+   - `assets/models/batter.glb`
+5. 在 `assets/models/manifest.json` 填入路徑並 Push 上 GitHub，遊戲就會**自動偵測骨架、自動等比例縮放至 6.1 呎並腳貼地面，並把動作影格精準同步到投球釋放與揮棒擊球瞬間！**
+
 ### 動畫剪輯名稱建議
 - 投手模型（`pitcher.glb`）：動畫名稱包含 `pitch` / `windup` / `throw` 都會自動對應（待機則找 `idle`）。
 - 打者模型（`batter.glb`）：動畫名稱包含 `swing` / `hit` / `bat` 都會自動對應（準備姿勢找 `idle`）。

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CPBL Baseball 2026 · 中華職棒</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="stage">
+    <canvas id="cv3d"></canvas>
+    <canvas id="cv"></canvas>
+
+    <!-- ================= TITLE ================= -->
+    <div id="title" class="screen">
+      <button class="lang-toggle corner-lang" title="Switch Language (L)">EN</button>
+      <div class="title-wrap">
+        <div class="logo">
+          <div class="logo-top">CPBL</div>
+          <div class="logo-main">BASEBALL <span>2026</span></div>
+          <div class="logo-zh" data-i18n="logoZh">中華職棒 · 熱血對決</div>
+        </div>
+        <div class="menu">
+          <button class="btn big" data-go="play" data-i18n="playBall">⚾ 開始比賽</button>
+          <button class="btn" data-go="watch" data-i18n="watchCpu">📺 觀戰模式（電腦對決）</button>
+          <button class="btn" data-go="howto" data-i18n="howtoBtn">❓ 操作說明</button>
+        </div>
+        <div class="team-strip" id="teamStrip"></div>
+        <div class="foot" data-i18n-html="footerHtml">粉絲自製遊戲 · 球員能力值為推估數據，可於 <code>js/rosters.js</code> 自行修改</div>
+      </div>
+    </div>
+
+    <!-- ================= SETUP ================= -->
+    <div id="setup" class="screen hidden">
+      <button class="lang-toggle corner-lang" title="Switch Language (L)">EN</button>
+      <h2 id="setupTitle">友誼賽設定</h2>
+      <div class="setup-cols">
+        <div class="setup-col">
+          <h3><span data-i18n="awayLabel">客隊</span> <label class="you"><input type="radio" name="userSide" value="0" /> <span data-i18n="iControl">我方操作</span></label></h3>
+          <div class="team-grid" id="awayGrid"></div>
+          <label class="sp"><span data-i18n="spLabel">先發投手</span> <select id="awaySP"></select></label>
+        </div>
+        <div class="vs">VS</div>
+        <div class="setup-col">
+          <h3><span data-i18n="homeLabel">主隊</span> <label class="you"><input type="radio" name="userSide" value="1" checked /> <span data-i18n="iControl">我方操作</span></label></h3>
+          <div class="team-grid" id="homeGrid"></div>
+          <label class="sp"><span data-i18n="spLabel">先發投手</span> <select id="homeSP"></select></label>
+        </div>
+      </div>
+      <div class="setup-opts">
+        <label><span data-i18n="inningsLabel">局數</span>
+          <select id="optInnings"><option value="3">3</option><option value="6">6</option><option value="9" selected>9</option></select>
+        </label>
+        <label id="diffLabel"><span data-i18n="diffLabel">難度</span>
+          <select id="optDiff">
+            <option value="rookie" data-i18n="diffRookie">新秀</option>
+            <option value="veteran" selected data-i18n="diffVeteran">老將</option>
+            <option value="allstar" data-i18n="diffAllstar">明星</option>
+            <option value="legend" data-i18n="diffLegend">傳奇</option>
+          </select>
+        </label>
+      </div>
+      <div class="setup-btns">
+        <button class="btn" data-go="title" data-i18n="back">← 返回</button>
+        <button class="btn big" id="startBtn" data-i18n="startBtn">開打！</button>
+      </div>
+    </div>
+
+    <!-- ================= HOW TO ================= -->
+    <div id="howto" class="screen hidden">
+      <button class="lang-toggle corner-lang" title="Switch Language (L)">EN</button>
+      <h2 data-i18n="howtoTitle">操作說明</h2>
+      <div class="howto-cols">
+        <div>
+          <h3 data-i18n="howtoBatTitle">🏏 打擊</h3>
+          <ul data-i18n-list="howtoBatList"></ul>
+        </div>
+        <div>
+          <h3 data-i18n="howtoPitchTitle">⚾ 投球</h3>
+          <ul data-i18n-list="howtoPitchList"></ul>
+          <h3 data-i18n="howtoOtherTitle">其他操作</h3>
+          <ul data-i18n-list="howtoOtherList"></ul>
+        </div>
+      </div>
+      <button class="btn" data-go="title" data-i18n="back">← 返回</button>
+    </div>
+
+    <!-- ================= HUD ================= -->
+    <div id="hud" class="hidden">
+      <div id="scorebug">
+        <div class="sb-teams">
+          <div class="sb-row" id="sbAway"><span class="sb-abbr"></span><span class="sb-runs">0</span></div>
+          <div class="sb-row" id="sbHome"><span class="sb-abbr"></span><span class="sb-runs">0</span></div>
+        </div>
+        <div class="sb-mid">
+          <div id="sbInning">▲1</div>
+          <svg id="sbBases" viewBox="0 0 60 44" width="60" height="44">
+            <rect id="b2" x="23" y="2" width="14" height="14" transform="rotate(45 30 9)" />
+            <rect id="b3" x="6" y="19" width="14" height="14" transform="rotate(45 13 26)" />
+            <rect id="b1" x="40" y="19" width="14" height="14" transform="rotate(45 47 26)" />
+          </svg>
+        </div>
+        <div class="sb-right">
+          <div id="sbCount">0-0</div>
+          <div id="sbOuts"><i></i><i></i><i></i></div>
+        </div>
+      </div>
+      <div id="lineMini"></div>
+
+      <div id="batterCard" class="card"></div>
+      <div id="pitcherCard" class="card"></div>
+
+      <div id="pitchPanel" class="hidden"></div>
+      <div id="meter" class="hidden"><div id="meterZone"></div><div id="meterFill"></div><div id="meterMark"></div><div class="meter-lbl" data-i18n="meterLbl">控球</div></div>
+
+      <div id="pitchInfo" class="hidden"></div>
+      <div id="msg" class="hidden"><div id="msgMain"></div><div id="msgSub"></div></div>
+      <div id="banner" class="hidden"></div>
+      <div id="hint"></div>
+      <div id="topBtns">
+        <button class="ibtn lang-toggle" id="hudLangBtn" title="Switch Language (L)">EN</button>
+        <button class="ibtn" id="drumBtn" title="Cheer drums (N)">🥁</button>
+        <button class="ibtn" id="muteBtn" title="Mute (M)">🔊</button>
+        <button class="ibtn" id="menuBtn" title="Menu (Esc)">☰</button>
+      </div>
+    </div>
+
+    <!-- ================= PAUSE ================= -->
+    <div id="pause" class="screen hidden dim">
+      <button class="lang-toggle corner-lang" title="Switch Language (L)">EN</button>
+      <div class="panel">
+        <h2 data-i18n="paused">比賽暫停</h2>
+        <div id="pauseLine"></div>
+        <button class="btn" id="resumeBtn" data-i18n="resume">▶ 繼續比賽</button>
+        <button class="btn" id="bullpenBtn" data-i18n="bullpen">🔄 牛棚換投</button>
+        <button class="btn" id="simBtn" data-i18n="simToEnd">⏩ 模擬至結束</button>
+        <button class="btn" id="quitBtn" data-i18n="mainMenu">🏠 返回主選單</button>
+      </div>
+    </div>
+    <div id="bullpen" class="screen hidden dim">
+      <button class="lang-toggle corner-lang" title="Switch Language (L)">EN</button>
+      <div class="panel wide">
+        <h2 data-i18n="bullpenTitle">牛棚換投</h2>
+        <div id="bullpenList"></div>
+        <button class="btn" id="bullpenBack" data-i18n="back">← 返回</button>
+      </div>
+    </div>
+
+    <!-- ================= FINAL ================= -->
+    <div id="final" class="screen hidden dim">
+      <button class="lang-toggle corner-lang" title="Switch Language (L)">EN</button>
+      <div class="panel wide">
+        <h2 id="finalTitle">比賽結束</h2>
+        <div id="finalLine"></div>
+        <div id="finalStars"></div>
+        <div class="setup-btns">
+          <button class="btn" id="againBtn" data-i18n="rematch">🔁 再戰一場</button>
+          <button class="btn" data-go="title" data-i18n="mainMenu">🏠 返回主選單</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/rosters.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/render3d.js"></script>
+  <script src="js/vendor/three.min.js"></script>
+  <script src="js/vendor/GLTFLoader.js"></script>
+  <script src="js/render_three.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

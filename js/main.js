@@ -974,9 +974,14 @@
       }
       updateMeterDOM();
     } else if (state === 'windup') {
-      pitcherPhase += dt / 0.68;
+      pitcherPhase += dt / 1.1;
       if (pitcherPhase >= 0.85) {
         pitcherPhase = 0.85;
+        // Snap baseball release point right to the live Mixamo throwing hand bone!
+        if (RT && RT.getPitcherReleasePos && curPitch) {
+          const hp = RT.getPitcherReleasePos();
+          if (hp) curPitch.release = hp;
+        }
         state = 'flight';
         flightU = 0;
       }

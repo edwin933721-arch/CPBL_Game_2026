@@ -551,16 +551,25 @@
         return model;
       }
       RT._tint = tintCharacter;
-      function tintCharacter(model, colorHex) {
+      function tintCharacter(model, colorHex, color2Hex) {
         if (!model) return;
-        const c = new THREE.Color();
-        setHexLin(c, colorHex);
+        const c1 = new THREE.Color(); setHexLin(c1, colorHex);
+        const c2 = color2Hex ? new THREE.Color() : null;
+        if (c2) setHexLin(c2, color2Hex);
         model.traverse(o => {
           if (o.isMesh && o.material && !o.userData.noTint) {
+            const isJoint = /joint/i.test(o.name || '');
             const mats = Array.isArray(o.material) ? o.material : [o.material];
             mats.forEach(m => {
-              // Subtle jersey tint for untextured Mixamo mannequins (Y Bot / X Bot) while keeping skin/textured models clean
-              if (m.color && !m.map) m.color.copy(c).lerp(new THREE.Color(0.5, 0.5, 0.5), 0.25);
+              if (!m.map && m.color) {
+                if (isJoint && c2) {
+                  m.color.copy(c2);
+                } else {
+                  m.color.copy(c1);
+                }
+                if (m.roughness !== undefined) m.roughness = isJoint ? 0.45 : 0.62;
+                if (m.metalness !== undefined) m.metalness = 0.08;
+              }
             });
           }
         });
@@ -689,7 +698,7 @@
       const pStrideZ = Math.max(0, Math.min(1, (ph - 0.35) / 0.45)) * 5.2;
       pObj.position.set(0, 0.83, 60.5 - pStrideZ);
       if (RT.pitcherGLB && RT.mixers.pitcher && RT.mixers.pitcher.actAction) {
-        if (RT._tint) RT._tint(RT.pitcherGLB, g.fld.color);
+        if (RT._tint) RT._tint(RT.pitcherGLB, g.fld.color, g.fld.color2);
         // Scrub Mixamo/mocap pitch animation directly to pitcherPhase (0..1)
         const mx = RT.mixers.pitcher;
         mx.actAction.paused = false;
@@ -722,7 +731,7 @@
       bObj.visible = true;
       bObj.position.set(tx(sx * 3.05), 0, 0.65);
       if (RT.batterGLB && RT.mixers.batter && RT.mixers.batter.actAction) {
-        if (RT._tint) RT._tint(RT.batterGLB, g.bat.color);
+        if (RT._tint) RT._tint(RT.batterGLB, g.bat.color, g.bat.color2);
         const mx = RT.mixers.batter;
         RT.batterGLB.rotation.y = sx * Math.PI * 0.42;
         RT.batterGLB.scale.x = sx < 0 ? -1 : 1;

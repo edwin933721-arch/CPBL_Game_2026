@@ -4,10 +4,11 @@
 
   const STR = {
     zh: {
-      pageTitle: 'CPBL Baseball 2026 · 中華職棒',
+      pageTitle: 'CPBL Baseball 2026 · 中華職棒 臺北大巨蛋',
+      editionBadge: '🏟️ TAIPEI DOME EDITION · 臺北大巨蛋實況版',
       logoZh: '中華職棒 · 熱血對決',
       playBall: '⚾ 開始比賽',
-      watchCpu: '📺 觀戰模式（電腦對決）',
+      watchCpu: '📺 觀戰模式',
       howtoBtn: '❓ 操作說明',
       footerHtml: '粉絲自製遊戲 · 球員能力值為推估數據，可於 <code>js/rosters.js</code> 自行修改',
 
@@ -53,7 +54,7 @@
       swapHintBench: '請點選右側板凳球員完成替換',
       swapHintBase: '請先點選左側壘上跑者，再選右側板凳球員代跑',
       rosterTitleTip: '球員調度 (R)',
-      todTitleTip: '切換日景 / 黃昏 / 夜景 (T)',
+      todTitleTip: '切換大巨蛋燈光模式 (T)',
       statFLD: '守備',
 
       howtoTitle: '操作說明',
@@ -167,10 +168,11 @@
       playText: (ev) => ev.zh || ev.text || '',
     },
     en: {
-      pageTitle: 'CPBL Baseball 2026',
+      pageTitle: 'CPBL Baseball 2026 · Taipei Dome',
+      editionBadge: '🏟️ TAIPEI DOME EDITION',
       logoZh: 'Chinese Professional Baseball League',
       playBall: '⚾ Play Ball',
-      watchCpu: '📺 Watch CPU vs CPU',
+      watchCpu: '📺 Watch CPU',
       howtoBtn: '❓ How to Play',
       footerHtml: 'Fan-made game · Ratings are estimates &amp; editable in <code>js/rosters.js</code>',
 
@@ -216,7 +218,7 @@
       swapHintBench: 'Select a bench player on the right to swap',
       swapHintBase: 'Select a runner on base, then pick a fast bench player',
       rosterTitleTip: 'Roster (R)',
-      todTitleTip: 'Day / Dusk / Night (T)',
+      todTitleTip: 'Cycle Dome Lighting (T)',
       statFLD: 'FLD',
 
       howtoTitle: 'How to Play',

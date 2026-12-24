@@ -5,11 +5,15 @@
   const A = {
     ctx: null,
     muted: false,
+    ambienceOn: false,
     master: null,
     crowdGain: null,
     noise: null,
     drumTimer: null,
     excitement: 0,
+    clips: {},
+    crowdRealNode: null,
+    crowdSynthGain: null,
   };
 
   function makeNoiseBuffer(ctx, sec) {
@@ -58,36 +62,86 @@
     A.noise = makeNoiseBuffer(ctx, 2.5);
     A.white = makeWhiteBuffer(ctx, 1.0);
 
-    // Warm layered stadium crowd ambiance
+    // Gentle indoor Taipei Dome crowd ambiance (SILENT until setAmbience(true) during active play!)
     const src1 = ctx.createBufferSource();
     src1.buffer = A.noise;
     src1.loop = true;
     const bp1 = ctx.createBiquadFilter();
-    bp1.type = 'bandpass';
-    bp1.frequency.value = 520;
-    bp1.Q.value = 0.55;
+    bp1.type = 'lowpass';
+    bp1.frequency.value = 420;
 
     const src2 = ctx.createBufferSource();
     src2.buffer = A.noise;
     src2.loop = true;
     const bp2 = ctx.createBiquadFilter();
     bp2.type = 'bandpass';
-    bp2.frequency.value = 1350;
-    bp2.Q.value = 0.8;
+    bp2.frequency.value = 780;
+    bp2.Q.value = 0.7;
 
     const sub = ctx.createGain();
-    sub.gain.value = 0.45;
+    sub.gain.value = 0.30;
+    A.crowdSynthGain = ctx.createGain();
+    A.crowdSynthGain.gain.value = 1.0;
     A.crowdGain = ctx.createGain();
-    A.crowdGain.gain.value = 0.065;
+    A.crowdGain.gain.value = 0;
 
     src1.connect(bp1);
-    bp1.connect(A.crowdGain);
+    bp1.connect(A.crowdSynthGain);
     src2.connect(bp2);
     bp2.connect(sub);
-    sub.connect(A.crowdGain);
+    sub.connect(A.crowdSynthGain);
+    A.crowdSynthGain.connect(A.crowdGain);
     A.crowdGain.connect(A.master);
     src1.start();
     src2.start(0, 0.7);
+
+    // Optional real audio recordings via manifest.json (all null by default = zero 404s)
+    if (root.fetch) {
+      fetch('assets/audio/manifest.json').then(r => r.ok ? r.json() : null).then(man => {
+        if (!man) return;
+        Object.keys(man).forEach(key => {
+          const url = man[key];
+          if (!url) return;
+          fetch(url).then(res => res.ok ? res.arrayBuffer() : null).then(buf => {
+            if (!buf) return;
+            ctx.decodeAudioData(buf, decoded => {
+              A.clips[key] = decoded;
+              if (key === 'crowd' && !A.crowdRealNode) {
+                const ns = ctx.createBufferSource();
+                ns.buffer = decoded;
+                ns.loop = true;
+                ns.connect(A.crowdGain);
+                ns.start();
+                A.crowdRealNode = ns;
+                if (A.crowdSynthGain) A.crowdSynthGain.gain.value = 0;
+              }
+            }, () => {});
+          }).catch(() => {});
+        });
+      }).catch(() => {});
+    }
+  };
+
+  function playClip(key, vol, rate) {
+    if (!A.ctx || !A.clips[key]) return false;
+    const s = A.ctx.createBufferSource();
+    s.buffer = A.clips[key];
+    if (rate) s.playbackRate.value = rate;
+    const g = A.ctx.createGain();
+    g.gain.value = vol != null ? vol : 0.9;
+    s.connect(g); g.connect(A.master);
+    s.start();
+    return true;
+  }
+
+  A.setAmbience = function (on) {
+    A.ambienceOn = !!on;
+    if (!on) A.stopDrums();
+    if (!A.ctx || !A.crowdGain) return;
+    const t = A.ctx.currentTime;
+    A.crowdGain.gain.cancelScheduledValues(t);
+    const target = A.ambienceOn ? (0.018 + A.excitement * 0.04) : 0;
+    A.crowdGain.gain.setTargetAtTime(target, t, 0.12);
   };
 
   A.setMuted = function (m) {
@@ -140,6 +194,8 @@
   A.crack = function (power, isFoul) {
     if (!A.ctx) return;
     const p = Math.max(0.2, Math.min(1.0, power || 0.6));
+    if (isFoul && playClip('foul', 0.85 * p)) return;
+    if (!isFoul && playClip('crack', 0.95 * p)) return;
     if (isFoul) {
       // sharper, thinner nick
       burst(3600, 'highpass', 0.06, 0.45 * p, 1.0, true);
@@ -150,21 +206,23 @@
     burst(2700 + p * 900, 'bandpass', 0.065, 0.95 * p + 0.15, 1.4, true);
     // 2. Woody hollow body knock
     tone(680 + p * 460, 0.075, 0.48 * p, 'triangle', 260);
-    // 3. Sweet-spot resonance ring on hard contact
+    // 3. Sweet-spot resonance ring + Taipei Dome indoor slapback echo!
     if (p > 0.65) {
       tone(1950 + p * 400, 0.11, 0.22 * p, 'sine', 1200);
       tone(160, 0.12, 0.35 * p, 'sine', 55);
-      // subtle stadium slapback echo!
-      burst(1900, 'bandpass', 0.12, 0.18 * p, 1.1, false, 0.16);
-      tone(520, 0.06, 0.08 * p, 'triangle', 280, 0.16);
+      burst(1850, 'bandpass', 0.16, 0.20 * p, 1.1, false, 0.17);
+      tone(520, 0.08, 0.09 * p, 'triangle', 260, 0.17);
+      burst(1300, 'lowpass', 0.22, 0.10 * p, 0.8, false, 0.34);
     } else {
       tone(190, 0.08, 0.25 * p, 'sine', 85);
+      burst(1400, 'lowpass', 0.10, 0.07 * p, 0.8, false, 0.16);
     }
   };
 
   // ---- punchy leather catcher mitt pop scaled by pitch speed (km/h)
   A.pop = function (kmh) {
     if (!A.ctx) return;
+    if (playClip('mitt', 0.85)) return;
     const s = kmh ? Math.max(0.55, Math.min(1.2, (kmh - 110) / 42)) : 0.85;
     burst(680, 'bandpass', 0.065, 0.85 * s, 1.1, true);
     tone(175 + s * 45, 0.075, 0.46 * s, 'sine', 68);
@@ -220,10 +278,12 @@
   // ---- umpire call cues
   A.strikeout = function () {
     if (!A.ctx) return;
-    // punchy dramatic "punch-out!" double brass hit
-    tone(293.66, 0.12, 0.22, 'sawtooth', null, 0.04);
-    tone(220, 0.28, 0.26, 'sawtooth', 196, 0.16);
-    tone(110, 0.3, 0.22, 'triangle', 85, 0.16);
+    if (!playClip('strikeout', 0.85)) {
+      // punchy dramatic "punch-out!" double brass hit
+      tone(293.66, 0.12, 0.22, 'sawtooth', null, 0.04);
+      tone(220, 0.28, 0.26, 'sawtooth', 196, 0.16);
+      tone(110, 0.3, 0.22, 'triangle', 85, 0.16);
+    }
     A.cheer(0.55, 2.2);
   };
   A.walk = function () {
@@ -247,6 +307,7 @@
   // ---- home run airhorn + fireworks crackle!
   A.homeRun = function () {
     if (!A.ctx) return;
+    if (playClip('hr', 0.95)) { A.cheer(1.0, 5.0); return; }
     // stadium horn blast
     [185, 233, 277].forEach(freq => {
       const o = A.ctx.createOscillator();
@@ -280,6 +341,7 @@
   // ---- classic ballpark organ "Charge!" riff
   A.organCharge = function () {
     if (!A.ctx) return;
+    if (playClip('organ', 0.75)) return;
     const notes = [
       [392.0, 0.0, 0.1],
       [523.25, 0.11, 0.1],
@@ -294,23 +356,24 @@
     });
   };
 
-  // ---- crowd dynamic swell
+  // ---- crowd dynamic swell (completely silent when ambienceOn is false!)
   A.setBaseCrowd = function (level) {
     A.excitement = Math.max(0, Math.min(1, level));
     if (!A.ctx || !A.crowdGain) return;
     const t = A.ctx.currentTime;
     A.crowdGain.gain.cancelScheduledValues(t);
-    A.crowdGain.gain.setTargetAtTime(0.065 + A.excitement * 0.075, t, 0.3);
+    A.crowdGain.gain.setTargetAtTime(A.ambienceOn ? (0.018 + A.excitement * 0.04) : 0, t, 0.25);
   };
 
   A.cheer = function (level, dur) {
-    if (!A.ctx || !A.crowdGain) return;
+    if (!A.ctx || !A.crowdGain || !A.ambienceOn) return;
+    if (playClip('cheer', Math.min(0.95, 0.35 + level * 0.55))) return;
     const g = A.crowdGain.gain;
     const t = A.ctx.currentTime;
-    const base = 0.065 + A.excitement * 0.075;
+    const base = 0.018 + A.excitement * 0.04;
     g.cancelScheduledValues(t);
     g.setValueAtTime(g.value, t);
-    g.linearRampToValueAtTime(base + 0.38 * level, t + 0.22);
+    g.linearRampToValueAtTime(base + 0.28 * level, t + 0.22);
     g.linearRampToValueAtTime(base, t + (dur || 2.5));
   };
 

@@ -998,74 +998,82 @@
       }
     }
 
-    // Power Pros shrinking pitch landing prediction ring (球落點預測圓環)
+    // Progressive Power Pros pitch landing prediction ring (starts subtle/early-line, converges late to true spot!)
     if (st.landingRing) {
       const lr = st.landingRing;
       const p = cam.proj(lr.x, lr.y, 0);
       if (p) {
-        const sweet = lr.u >= 0.86 && lr.u <= 1.08;
+        const prog = E.clamp(lr.p != null ? lr.p : lr.u, 0, 1);
+        const sweet = lr.u >= 0.88 && lr.u <= 1.06;
         const ringCol = sweet ? '#ffd740' : (lr.color || '#ffffff');
-        const rInner = 15;
-        const rOuter = rInner + Math.max(0, 1 - lr.u) * 46;
+        const rInner = 13;
+        const rOuter = rInner + (1 - prog) * 26;
         ctx.save();
-        ctx.globalAlpha = E.clamp(lr.alpha, 0, 1);
-        ctx.fillStyle = sweet ? 'rgba(255,215,64,0.22)' : 'rgba(255,255,255,0.12)';
+        // Faint translucent inner spot only clarifies as ball nears plate
+        ctx.globalAlpha = 0.16 + prog * 0.68;
+        ctx.fillStyle = sweet ? 'rgba(255,215,64,0.18)' : 'rgba(255,255,255,0.08)';
         ctx.beginPath(); ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = sweet ? 3 : 2;
+        ctx.strokeStyle = sweet ? '#ffd740' : 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = sweet ? 2.4 : 1.5;
         ctx.beginPath(); ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2); ctx.stroke();
-        // Shrinking timing ring
-        ctx.strokeStyle = ringCol; ctx.lineWidth = sweet ? 3.5 : 2.6;
+        // Converging translucent outer ring
+        ctx.globalAlpha = 0.20 + prog * 0.65;
+        ctx.strokeStyle = ringCol; ctx.lineWidth = sweet ? 2.6 : 1.8;
         ctx.beginPath(); ctx.arc(p.x, p.y, rOuter, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       }
     }
 
-    // Power Pros Meet Cursor (ミートカーソル) — normal cyan/gold vs fiery red 強振!
+    // Sleek Translucent Bat / Frame PCI (replaces heavy dark blobs!)
     if (st.pci) {
       const c = cam.proj(st.pci.x, st.pci.y, 0);
       const ex = cam.proj(st.pci.x + st.pciSize.rx, st.pci.y, 0), ey = cam.proj(st.pci.x, st.pci.y + st.pciSize.ry, 0);
       const rx = ex.x - c.x, ry = c.y - ey.y;
       const pwr = !!st.powerMode;
+      const handleDir = st.batSide === 'L' ? 1 : -1; // LHB handle on right, RHB handle on left
       ctx.save();
+      // Ultra-clean translucent outer frame oval
+      ctx.fillStyle = pwr ? 'rgba(255, 85, 35, 0.08)' : 'rgba(255, 255, 255, 0.04)';
+      ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = pwr ? 'rgba(255, 95, 45, 0.85)' : 'rgba(255, 255, 255, 0.52)';
+      ctx.lineWidth = pwr ? 2.1 : 1.5;
+      ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+
+      // Center translucent baseball bat barrel silhouette
+      const bLen = rx * 0.92;
+      const barrelR = Math.max(7, ry * 0.34);
+      const handleR = Math.max(3, barrelR * 0.42);
+      const tipX = c.x - handleDir * bLen;
+      const endX = c.x + handleDir * (bLen * 0.88);
+      const midX = c.x + handleDir * (bLen * 0.16);
+      ctx.beginPath();
+      ctx.moveTo(tipX, c.y - barrelR);
+      ctx.lineTo(c.x - handleDir * (bLen * 0.12), c.y - barrelR);
+      ctx.quadraticCurveTo(midX, c.y - handleR * 1.15, endX, c.y - handleR);
+      ctx.lineTo(endX, c.y + handleR);
+      ctx.quadraticCurveTo(midX, c.y + handleR * 1.15, c.x - handleDir * (bLen * 0.12), c.y + barrelR);
+      ctx.lineTo(tipX, c.y + barrelR);
+      ctx.quadraticCurveTo(tipX - handleDir * barrelR * 0.55, c.y, tipX, c.y - barrelR);
+      ctx.closePath();
+      ctx.fillStyle = pwr ? 'rgba(255, 110, 50, 0.28)' : 'rgba(255, 255, 255, 0.22)';
+      ctx.fill();
+      ctx.strokeStyle = pwr ? 'rgba(255, 195, 95, 0.92)' : 'rgba(255, 255, 255, 0.78)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Subtle sweet-spot diamond glint on barrel center
+      ctx.fillStyle = pwr ? '#ffea00' : 'rgba(255, 232, 128, 0.88)';
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y - 4); ctx.lineTo(c.x + 4, c.y); ctx.lineTo(c.x, c.y + 4); ctx.lineTo(c.x - 4, c.y);
+      ctx.closePath(); ctx.fill();
+
+      // Tiny power mode pill beneath cursor
       if (pwr) {
-        ctx.fillStyle = 'rgba(255, 61, 0, 0.14)';
-        ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#ff3d00'; ctx.lineWidth = 3.2;
-        ctx.shadowColor = '#ff3d00'; ctx.shadowBlur = 12;
-        ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = '#ffab00'; ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.ellipse(c.x, c.y, rx * 0.45, ry * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = '#ffea00';
-        ctx.beginPath();
-        ctx.moveTo(c.x - rx - 6, c.y); ctx.lineTo(c.x - rx * 0.52, c.y);
-        ctx.moveTo(c.x + rx * 0.52, c.y); ctx.lineTo(c.x + rx + 6, c.y);
-        ctx.moveTo(c.x, c.y - ry - 6); ctx.lineTo(c.x, c.y - ry * 0.52);
-        ctx.moveTo(c.x, c.y + ry * 0.52); ctx.lineTo(c.x, c.y + ry + 6);
-        ctx.stroke();
-        ctx.fillStyle = '#ff3d00'; ctx.beginPath(); ctx.arc(c.x, c.y, 4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(255, 61, 0, 0.92)';
-        ctx.fillRect(c.x - 24, c.y + ry + 6, 48, 17);
-        ctx.fillStyle = '#fff'; ctx.font = '900 11px sans-serif';
+        ctx.fillStyle = 'rgba(255, 65, 20, 0.86)';
+        ctx.fillRect(c.x - 22, c.y + ry + 5, 44, 15);
+        ctx.fillStyle = '#fff'; ctx.font = '900 10px sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(st.pwrLabel || '強振', c.x, c.y + ry + 15);
-      } else {
-        ctx.fillStyle = 'rgba(64, 196, 255, 0.08)';
-        ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.96)'; ctx.lineWidth = 2.6;
-        ctx.shadowColor = '#40c4ff'; ctx.shadowBlur = 7;
-        ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(255,230,128,0.8)'; ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.ellipse(c.x, c.y, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-        ctx.beginPath();
-        ctx.moveTo(c.x - rx, c.y); ctx.lineTo(c.x - rx * 0.56, c.y);
-        ctx.moveTo(c.x + rx * 0.56, c.y); ctx.lineTo(c.x + rx, c.y);
-        ctx.moveTo(c.x, c.y - ry); ctx.lineTo(c.x, c.y - ry * 0.56);
-        ctx.moveTo(c.x, c.y + ry * 0.56); ctx.lineTo(c.x, c.y + ry);
-        ctx.stroke();
-        ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.arc(c.x, c.y, 3.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillText(st.pwrLabel || '強振', c.x, c.y + ry + 13);
       }
       ctx.restore();
     }

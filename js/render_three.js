@@ -23,37 +23,38 @@
     if (matColor.convertSRGBToLinear) matColor.convertSRGBToLinear();
   }
 
-  // ------------------------------------------------------------ procedural textures
+  // ------------------------------------------------------------ procedural textures (Taipei Dome Indoor Arena)
   function makeFieldCanvas() {
     const S = 2048;
     const c = document.createElement('canvas'); c.width = S; c.height = S;
     const g = c.getContext('2d');
     const wx = x => ((x + 430) / 860) * S;
     const wz = z => ((430 - z) / 490) * S;
-    g.fillStyle = '#18441b'; g.fillRect(0, 0, S, S);
+    // Authentic Taipei Dome emerald-green indoor artificial turf covering BOTH outfield & infield!
+    g.fillStyle = '#1b5f2c'; g.fillRect(0, 0, S, S);
     const sw = 24;
     for (let x = -430; x < 430; x += sw) {
-      g.fillStyle = (Math.round((x + 430) / sw) % 2 === 0) ? '#276a29' : '#1d5220';
+      g.fillStyle = (Math.round((x + 430) / sw) % 2 === 0) ? '#267838' : '#1d622d';
       g.fillRect(wx(x), 0, (sw / 860) * S + 1, S);
     }
-    g.save(); g.globalAlpha = 0.12;
-    for (let z = -60; z < 430; z += 34) {
-      g.fillStyle = '#c8ffc8';
-      g.fillRect(0, wz(z + 17), S, (17 / 490) * S);
+    g.save(); g.globalAlpha = 0.08;
+    for (let z = -60; z < 430; z += 36) {
+      g.fillStyle = '#c8ffd8';
+      g.fillRect(0, wz(z + 18), S, (18 / 490) * S);
     }
     g.restore();
-    for (let i = 0; i < 24000; i++) {
-      g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.09)';
-      g.fillRect(Math.random() * S, Math.random() * S, 2.5, 2.5);
+    for (let i = 0; i < 20000; i++) {
+      g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.065)';
+      g.fillRect(Math.random() * S, Math.random() * S, 2.2, 2.2);
     }
-    // warning track
+    // Reddish-brown warning track border
     g.beginPath(); g.moveTo(wx(0), wz(0));
     for (let a = -46; a <= 46; a += 1) {
       const r = E.fenceDist(Math.min(45, Math.abs(a)));
       g.lineTo(wx(r * Math.sin(a * DEG)), wz(r * Math.cos(a * DEG)));
     }
-    g.closePath(); g.strokeStyle = '#704020'; g.lineWidth = 84; g.stroke();
-    // infield clay
+    g.closePath(); g.strokeStyle = '#7e4324'; g.lineWidth = 84; g.stroke();
+    // Subtle dark-navy foul territory apron
     g.save(); g.beginPath(); g.moveTo(wx(0), wz(-14));
     for (let a = -49; a <= 49; a += 2) {
       const sx = Math.sin(a * DEG), sz = Math.cos(a * DEG);
@@ -61,33 +62,40 @@
       const d = (-b + Math.sqrt(Math.max(0, b * b - 4 * cc))) / 2;
       g.lineTo(wx(d * sx), wz(d * sz));
     }
-    g.closePath(); g.fillStyle = '#925629'; g.fill(); g.clip();
-    for (let i = 0; i < 9000; i++) {
-      g.fillStyle = Math.random() < 0.5 ? 'rgba(255,210,165,0.12)' : 'rgba(55,28,8,0.18)';
-      g.fillRect(Math.random() * S, Math.random() * S, 3, 3);
-    }
-    g.restore();
-    // cutout diamond
+    // Brown basepath cutouts & sliding pits (authentic Taipei Dome artificial turf style!)
     const B = E.BASES;
-    g.beginPath(); g.moveTo(wx(0), wz(15));
-    g.lineTo(wx(B[1].x - 9), wz(B[1].z)); g.lineTo(wx(0), wz(B[2].z - 11)); g.lineTo(wx(B[3].x + 9), wz(B[3].z));
-    g.closePath(); g.fillStyle = '#246328'; g.fill(); g.strokeStyle = '#18421b'; g.lineWidth = 3; g.stroke();
-    // home dirt circle
-    g.beginPath(); g.ellipse(wx(0), wz(0), (13 / 860) * S, (13 / 490) * S, 0, 0, Math.PI * 2);
-    g.fillStyle = '#925629'; g.fill();
-    // foul lines
-    g.strokeStyle = '#f4f4f4'; g.lineWidth = 6.5;
+    g.restore();
+    g.strokeStyle = '#95542b'; g.lineWidth = 10;
+    g.beginPath();
+    g.moveTo(wx(0), wz(0)); g.lineTo(wx(B[1].x), wz(B[1].z));
+    g.lineTo(wx(B[2].x), wz(B[2].z)); g.lineTo(wx(B[3].x), wz(B[3].z)); g.closePath(); g.stroke();
+    const drawDirtPit = (cx, cz, rx, rz) => {
+      g.save(); g.beginPath(); g.ellipse(wx(cx), wz(cz), (rx / 860) * S, (rz / 490) * S, 0, 0, Math.PI * 2);
+      g.fillStyle = '#95542b'; g.fill(); g.clip();
+      for (let i = 0; i < 900; i++) {
+        g.fillStyle = Math.random() < 0.5 ? 'rgba(255,205,160,0.14)' : 'rgba(50,24,6,0.20)';
+        g.fillRect(wx(cx - rx + Math.random() * rx * 2), wz(cz - rz + Math.random() * rz * 2), 2.5, 2.5);
+      }
+      g.restore();
+    };
+    drawDirtPit(0, 0, 14.5, 14.5);              // home plate dirt circle
+    drawDirtPit(B[1].x, B[1].z, 13, 13);       // 1B sliding pit
+    drawDirtPit(B[2].x, B[2].z, 14.5, 13);     // 2B sliding pit
+    drawDirtPit(B[3].x, B[3].z, 13, 13);       // 3B sliding pit
+    drawDirtPit(0, 59, 10.5, 10.5);            // pitcher mound base clay
+    // Crisp white foul lines
+    g.strokeStyle = '#f8f8f8'; g.lineWidth = 6.5;
     g.beginPath();
     g.moveTo(wx(0), wz(0)); g.lineTo(wx(E.fenceDist(45) * Math.sin(45 * DEG)), wz(E.fenceDist(45) * Math.cos(45 * DEG)));
     g.moveTo(wx(0), wz(0)); g.lineTo(wx(-E.fenceDist(45) * Math.sin(45 * DEG)), wz(E.fenceDist(45) * Math.cos(45 * DEG)));
     g.stroke();
-    // batter's & catcher's boxes
-    g.strokeStyle = 'rgba(255,255,255,0.88)'; g.lineWidth = 4;
+    // Batter's & catcher's boxes
+    g.strokeStyle = 'rgba(255,255,255,0.92)'; g.lineWidth = 4;
     g.strokeRect(wx(-5.2), wz(3.5), (4.0 / 860) * S, (6.0 / 490) * S);
     g.strokeRect(wx(1.2), wz(3.5), (4.0 / 860) * S, (6.0 / 490) * S);
-    g.strokeStyle = 'rgba(255,255,255,0.45)';
+    g.strokeStyle = 'rgba(255,255,255,0.48)';
     g.strokeRect(wx(-1.8), wz(-2.8), (3.6 / 860) * S, (5.0 / 490) * S);
-    // home plate
+    // Home plate
     g.fillStyle = '#fff'; g.beginPath();
     g.moveTo(wx(-0.71), wz(0.71)); g.lineTo(wx(0.71), wz(0.71)); g.lineTo(wx(0.71), wz(0));
     g.lineTo(wx(0), wz(-0.71)); g.lineTo(wx(-0.71), wz(0)); g.closePath(); g.fill();
@@ -115,21 +123,22 @@
     const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
     const g = c.getContext('2d');
     const ads = [
-      ['#0c2340', '#ffd740', 'CPBL 2026'],
-      ['#8e1b3a', '#ffffff', '中華職棒'],
-      ['#0e5a44', '#f5d061', 'TAIWAN BASEBALL'],
-      ['#163870', '#ffffff', 'ALL-STAR'],
-      ['#1c2330', '#ff6e6e', 'PLAY BALL'],
-      ['#2d2458', '#ffd54f', 'TAIPEI DOME'],
+      ['#0d264f', '#ffd740', 'TAIPEI DOME'],
+      ['#0b2144', '#ffffff', '臺北大巨蛋'],
+      ['#102d5c', '#ffe082', 'CPBL 2026'],
+      ['#0d264f', '#ffffff', '中華職棒'],
+      ['#122e59', '#90caf9', 'TAIWAN BASEBALL'],
+      ['#0b2144', '#ffab40', 'ALL-STAR'],
     ];
     const pw = 1024 / ads.length;
     ads.forEach(([bg, fg, txt], i) => {
       g.fillStyle = bg; g.fillRect(i * pw, 0, pw, 128);
-      g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 4;
-      g.strokeRect(i * pw + 2, 4, pw - 4, 120);
-      g.fillStyle = fg; g.font = '900 21px sans-serif';
+      // subtle padded vertical cushion seams
+      g.strokeStyle = 'rgba(0,0,0,0.28)'; g.lineWidth = 3;
+      g.strokeRect(i * pw + 2, 12, pw - 4, 114);
+      g.fillStyle = fg; g.font = '900 20px sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(txt, i * pw + pw / 2, 68);
+      g.fillText(txt, i * pw + pw / 2, 70);
     });
     g.fillStyle = '#ffe022'; g.fillRect(0, 0, 1024, 12);
     return c;
@@ -138,13 +147,77 @@
   function makeRibbonCanvas() {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 64;
     const g = c.getContext('2d');
-    g.fillStyle = '#07142e'; g.fillRect(0, 0, 1024, 64);
+    g.fillStyle = '#061534'; g.fillRect(0, 0, 1024, 64);
     g.fillStyle = '#ffd740'; g.fillRect(0, 0, 1024, 5); g.fillRect(0, 59, 1024, 5);
-    g.fillStyle = '#ffffff'; g.font = '900 26px sans-serif';
+    g.fillStyle = '#ffffff'; g.font = '900 24px sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    const items = ['CPBL 2026', '★ 中華職棒 ★', 'BASEBALL', '台灣魂', 'PLAY BALL'];
+    const items = ['TAIPEI DOME', '臺北大巨蛋', 'CPBL 2026', '★ 中華職棒 ★', 'PLAY BALL'];
     const sw = 1024 / items.length;
     items.forEach((s, i) => g.fillText(s, i * sw + sw / 2, 33));
+    return c;
+  }
+
+  function makeDomeRoofCanvas() {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+    const g = c.getContext('2d');
+    const bg = g.createLinearGradient(0, 0, 0, 512);
+    bg.addColorStop(0, '#c8d1dc'); bg.addColorStop(0.55, '#aeb8c6'); bg.addColorStop(1, '#7f8c9e');
+    g.fillStyle = bg; g.fillRect(0, 0, 1024, 512);
+    // Silver acoustic ceiling panels + steel space-frame lattice!
+    g.strokeStyle = 'rgba(58,68,84,0.48)'; g.lineWidth = 3;
+    for (let x = 0; x <= 1024; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke(); }
+    for (let y = 0; y <= 512; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); }
+    g.strokeStyle = 'rgba(235,242,250,0.42)'; g.lineWidth = 1.6;
+    for (let x = 0; x < 1024; x += 64) {
+      for (let y = 0; y < 512; y += 32) {
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + 64, y + 32); g.moveTo(x + 64, y); g.lineTo(x, y + 32); g.stroke();
+      }
+    }
+    return c;
+  }
+
+  function makeSuiteGlassCanvas() {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 96;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0e1624'; g.fillRect(0, 0, 1024, 96);
+    for (let x = 8; x < 1024; x += 48) {
+      const lit = Math.random() < 0.72;
+      g.fillStyle = lit ? 'rgba(255,222,155,0.42)' : 'rgba(60,92,130,0.32)';
+      g.fillRect(x, 14, 40, 62);
+      g.strokeStyle = '#2c3a4f'; g.lineWidth = 3;
+      g.strokeRect(x, 14, 40, 62);
+    }
+    g.fillStyle = '#1b2638'; g.fillRect(0, 0, 1024, 10); g.fillRect(0, 82, 1024, 14);
+    return c;
+  }
+
+  function makeSideBoardCanvas(teamA, teamB) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    const bg = g.createLinearGradient(0, 0, 0, 128);
+    bg.addColorStop(0, teamA || '#0d264f'); bg.addColorStop(1, teamB || '#081833');
+    g.fillStyle = bg; g.fillRect(0, 0, 256, 128);
+    g.fillStyle = '#ffd740'; g.fillRect(0, 0, 256, 8); g.fillRect(0, 120, 256, 8);
+    g.fillStyle = '#fff'; g.font = '900 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('TAIPEI', 128, 46);
+    g.fillStyle = '#ffe082'; g.font = '900 32px sans-serif';
+    g.fillText('DOME', 128, 86);
+    return c;
+  }
+
+  function makeSimpleFaceCanvas() {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#d19872'; g.fillRect(0, 0, 128, 64);
+    // Short hair in back
+    g.fillStyle = '#1b1615'; g.fillRect(54, 0, 74, 34); g.fillRect(0, 0, 12, 30);
+    // Eyes/brows centered around x=32 (u=0.25 -> +Z front!)
+    g.fillStyle = '#1c1410';
+    g.fillRect(23, 24, 6, 2); g.fillRect(35, 24, 6, 2);
+    g.fillStyle = '#1a120d';
+    g.beginPath(); g.arc(26, 29, 2.2, 0, Math.PI * 2); g.arc(38, 29, 2.2, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#7e4834'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(28, 42); g.lineTo(36, 42); g.stroke();
     return c;
   }
 
@@ -164,12 +237,16 @@
 
   function drawJumbo(ctx, game, radarKmh) {
     const cw = ctx.canvas.width, ch = ctx.canvas.height;
-    ctx.fillStyle = '#061024'; ctx.fillRect(0, 0, cw, ch);
+    ctx.fillStyle = '#061126'; ctx.fillRect(0, 0, cw, ch);
     ctx.fillStyle = '#f5c400'; ctx.fillRect(0, 0, cw, 34);
-    ctx.fillStyle = '#000'; ctx.font = '900 22px sans-serif';
+    ctx.fillStyle = '#000'; ctx.font = '900 20px sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('CPBL 2026 · LIVE', cw / 2, 18);
-    if (!game) return;
+    ctx.fillText('臺北大巨蛋 · TAIPEI DOME · CPBL 2026', cw / 2, 18);
+    if (!game) {
+      ctx.fillStyle = '#90caf9'; ctx.font = '900 34px sans-serif';
+      ctx.fillText('WELCOME TO TAIPEI DOME', cw / 2, ch * 0.56);
+      return;
+    }
     const away = game.teams[0], home = game.teams[1];
     ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(cw / 2, 48); ctx.lineTo(cw / 2, ch - 52); ctx.stroke();
@@ -412,12 +489,15 @@
   }
 
   // ------------------------------------------------------------ sculpted articulated PBR humanoids
+  let fielderFaceTex = null;
   function makeHumanRig(THREE, colorHex, color2Hex, isBatter, isFielder) {
     const g = new THREE.Group();
     const mJersey = new THREE.MeshStandardMaterial({ roughness: 0.68, metalness: 0.04 });
-    const mAccent = new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0.22 });
-    const mPants = new THREE.MeshStandardMaterial({ color: 0xdddddd, roughness: 0.8 });
-    const mSkin = new THREE.MeshStandardMaterial({ color: 0xbb7d56, roughness: 0.62 });
+    const mAccent = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.04 });
+    // Matte cotton cloth cap for pitcher/fielders; glossy shell ONLY for batting helmet!
+    const mCap = new THREE.MeshStandardMaterial({ roughness: isBatter ? 0.16 : 0.92, metalness: isBatter ? 0.22 : 0.0, side: THREE.DoubleSide });
+    const mPants = new THREE.MeshStandardMaterial({ color: 0xe6e6e0, roughness: 0.8 });
+    const mSkin = new THREE.MeshStandardMaterial({ color: 0xc98e68, roughness: 0.62 });
     const mCleat = new THREE.MeshStandardMaterial({ color: 0x111114, roughness: 0.35 });
     const mLeather = new THREE.MeshStandardMaterial({ color: 0x4f250c, roughness: 0.52 });
     const mWood = new THREE.MeshStandardMaterial({ color: 0xb8844c, roughness: 0.3 });
@@ -425,6 +505,12 @@
     const mGloveW = new THREE.MeshStandardMaterial({ color: 0xe6e6e6, roughness: 0.6 });
     setHexLin(mJersey.color, colorHex);
     setHexLin(mAccent.color, color2Hex);
+    setHexLin(mCap.color, color2Hex);
+    if (!fielderFaceTex) {
+      fielderFaceTex = new THREE.CanvasTexture(makeSimpleFaceCanvas());
+      fielderFaceTex.encoding = THREE.sRGBEncoding;
+    }
+    const mHead = new THREE.MeshStandardMaterial({ map: fielderFaceTex, roughness: 0.6 });
 
     const fwdZ = (isBatter || isFielder) ? 1 : -1;
     const cast = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
@@ -438,12 +524,24 @@
     const chest = mkSph(0.76, mJersey); chest.scale.set(1.24, 0.56, 0.76); chest.position.y = 4.92; g.add(chest);
     const collar = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.16, 12), mAccent)); collar.position.y = 5.10; g.add(collar);
 
-    // Head + snug helmet/cap (no gap!)
+    // Head with painted face + authentic cloth baseball cap (NOT a helmet!) for defenders
     const neck = mkCyl(0.24, 0.26, 0.42, mSkin); neck.position.y = 5.26; g.add(neck);
-    const head = mkSph(0.44, mSkin); head.position.y = 5.66; g.add(head);
-    const cap = mkSph(0.48, mAccent); cap.position.set(0, 5.74, 0); g.add(cap);
-    const brim = cast(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.44), mAccent));
-    brim.position.set(0, 5.72, fwdZ * 0.40); g.add(brim);
+    const head = cast(new THREE.Mesh(new THREE.SphereGeometry(0.43, 16, 12, 0, Math.PI * 2), mHead));
+    head.position.y = 5.64;
+    if (fwdZ < 0) head.rotation.y = Math.PI;
+    g.add(head);
+    const capArc = isBatter ? Math.PI * 0.62 : Math.PI * 0.50;
+    const cap = cast(new THREE.Mesh(new THREE.SphereGeometry(0.455, 16, 10, 0, Math.PI * 2, 0, capArc), mCap));
+    cap.position.set(0, isBatter ? 5.72 : 5.77, 0);
+    cap.scale.set(1.0, 0.94, 1.03);
+    g.add(cap);
+    const brim = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.37, 0.055, 14, 1, false, -Math.PI * 0.44, Math.PI * 0.88), mCap));
+    brim.position.set(0, 5.79, fwdZ * 0.37);
+    if (fwdZ < 0) brim.rotation.y = Math.PI;
+    brim.rotation.x = fwdZ * 0.08;
+    g.add(brim);
+    const capBtn = cast(new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), mJersey));
+    capBtn.position.set(0, 6.20, 0); g.add(capBtn);
 
     // Legs, stirrup socks & cleats on hip pivots so pitchers kick legs and fielders/runners truly sprint!
     const makeLeg = (sx) => {
@@ -484,7 +582,7 @@
       rArmPivot.add(batPivot);
     }
 
-    g.userData = { mJersey, mAccent, lArmPivot, rArmPivot, lLegPivot, rLegPivot, batPivot, pelvis, torso, chest, head, cap };
+    g.userData = { mJersey, mAccent, mCap, lArmPivot, rArmPivot, lLegPivot, rLegPivot, batPivot, pelvis, torso, chest, head, cap };
     return g;
   }
 
@@ -492,6 +590,7 @@
     if (!rig || !rig.userData || !rig.userData.mJersey) return;
     setHexLin(rig.userData.mJersey.color, team.color);
     setHexLin(rig.userData.mAccent.color, team.color2);
+    if (rig.userData.mCap) setHexLin(rig.userData.mCap.color, team.color2);
   }
 
   // ------------------------------------------------------------ init
@@ -510,114 +609,86 @@
       RT.renderer = renderer;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x9bc4eb);
-      scene.fog = new THREE.FogExp2(0xc4dcf2, 0.00048);
+      scene.background = new THREE.Color(0x131b2b);
+      scene.fog = new THREE.FogExp2(0x131b2b, 0.00028);
       RT.scene = scene;
 
-      RT.skyDome = makeSkyDome(THREE);
-      scene.add(RT.skyDome);
-
-      RT.horizon = buildHorizonScenery(THREE);
-      scene.add(RT.horizon);
+      // Keep skyDome null in enclosed Taipei Dome mode (no outdoor clouds/mountains!)
+      RT.skyDome = null;
+      RT.horizon = null;
 
       const fov = (2 * Math.atan(H / (2 * 1500)) * 180) / Math.PI;
       const camera = new THREE.PerspectiveCamera(fov, W / H, 1.0, 1800);
       RT.camera = camera;
 
-      // Dynamic Time-of-Day lighting rig (defaults to crisp SUNNY DAY like JetSim!)
-      const hemi = new THREE.HemisphereLight(0xaad2ff, 0x2e5826, 0.58);
+      // Indoor Taipei Dome overhead stadium lighting rig (bright crisp 6000K broadcast look!)
+      const hemi = new THREE.HemisphereLight(0xf0f6ff, 0x265e32, 0.85);
       scene.add(hemi);
 
-      const key = new THREE.DirectionalLight(0xfff4df, 1.65);
-      key.position.set(-165, 225, 110);
+      const key = new THREE.DirectionalLight(0xffffff, 1.25);
+      key.position.set(-95, 210, 120);
       key.castShadow = true;
       key.shadow.mapSize.set(2048, 2048);
       key.shadow.camera.near = 20; key.shadow.camera.far = 680;
-      const sc = 115;
+      const sc = 125;
       key.shadow.camera.left = -sc; key.shadow.camera.right = sc;
       key.shadow.camera.top = sc; key.shadow.camera.bottom = -sc;
       key.shadow.bias = -0.00045;
       scene.add(key);
 
-      const fill1 = new THREE.DirectionalLight(0xd9ecff, 0.42);
-      fill1.position.set(160, 160, 90);
+      const fill1 = new THREE.DirectionalLight(0xdceaff, 0.55);
+      fill1.position.set(140, 180, 100);
       scene.add(fill1);
 
-      const rim = new THREE.DirectionalLight(0xffffff, 0.48);
-      rim.position.set(0, 105, 290);
+      const rim = new THREE.DirectionalLight(0xfff4e0, 0.45);
+      rim.position.set(0, 145, 310);
       scene.add(rim);
 
       RT.lights = { hemi, key, fill1, rim };
       RT.beams = [];
 
-      // PMREMGenerator creates real sky-driven environment reflections (IBL) on helmets, gloves & metal!
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      pmrem.compileEquirectangularShader();
-      let envRT = null;
+      // Indoor Taipei Dome lighting moods (supports both new bright/warm/show and legacy day/dusk/night)
       const TOD_PRESETS = {
-        day: {
-          exp: 0.92, fog: 0xc2daf0, fogD: 0.00042,
-          zen: 0x0f4c9c, mid: 0x3b84cc, hor: 0xc0daf2, sunDir: [-0.42, 0.58, 0.70], sunCol: 0xfff5d8,
-          cLit: 0xffffff, cShd: 0x7b93b5, cAmt: 0.46, stars: 0.0,
-          hemiSky: 0x99ccff, hemiGnd: 0x2d5824, hemiI: 0.52,
-          keyCol: 0xfff5df, keyI: 1.45, keyPos: [-165, 225, 110],
-          fillCol: 0xd5eaff, fillI: 0.35, rimCol: 0xffffff, rimI: 0.38,
-          mtn: 0x4b7094, city: 0x566980, wallEm: 0x1a1a1a, crowdEm: 0x0c0c0e, beamOp: 0.0,
+        bright: {
+          exp: 1.02, fog: 0x1a2436, fogD: 0.00024,
+          hemiSky: 0xf4f8ff, hemiGnd: 0x266232, hemiI: 0.88,
+          keyCol: 0xffffff, keyI: 1.25, keyPos: [-95, 210, 120],
+          fillCol: 0xdceaff, fillI: 0.58, rimCol: 0xfff8eb, rimI: 0.48,
+          wallEm: 0x282828, crowdEm: 0x18181c, roofCol: 0xdce3ec, ledCol: 0xffffff,
         },
-        dusk: {
-          exp: 0.88, fog: 0x6b4b52, fogD: 0.0005,
-          zen: 0x13224a, mid: 0x4f446b, hor: 0xd98052, sunDir: [0.35, 0.14, 0.92], sunCol: 0xffa860,
-          cLit: 0xffd09b, cShd: 0x48405c, cAmt: 0.5, stars: 0.25,
-          hemiSky: 0x9e7ea0, hemiGnd: 0x24341e, hemiI: 0.44,
-          keyCol: 0xffbd7a, keyI: 1.35, keyPos: [140, 88, 220],
-          fillCol: 0x809ad4, fillI: 0.38, rimCol: 0xffc088, rimI: 0.65,
-          mtn: 0x3b3d59, city: 0x333447, wallEm: 0x404040, crowdEm: 0x1c1c20, beamOp: 0.025,
+        warm: {
+          exp: 0.96, fog: 0x1f1e2c, fogD: 0.00028,
+          hemiSky: 0xffeed6, hemiGnd: 0x28542a, hemiI: 0.72,
+          keyCol: 0xffe4bd, keyI: 1.32, keyPos: [110, 195, 130],
+          fillCol: 0xd2e0f8, fillI: 0.46, rimCol: 0xffd29a, rimI: 0.56,
+          wallEm: 0x343028, crowdEm: 0x1a1816, roofCol: 0xc8c2bc, ledCol: 0xfff0d4,
         },
-        night: {
-          exp: 0.78, fog: 0x0a1020, fogD: 0.00055,
-          zen: 0x04091a, mid: 0x0e1d44, hor: 0x2e2238, sunDir: [0.35, 0.08, 0.93], sunCol: 0xff9d6c,
-          cLit: 0x4e526e, cShd: 0x1c2033, cAmt: 0.42, stars: 0.9,
-          hemiSky: 0x4b68b2, hemiGnd: 0x152616, hemiI: 0.36,
-          keyCol: 0xffeede, keyI: 1.05, keyPos: [-140, 210, 90],
-          fillCol: 0xffeed6, fillI: 0.45, rimCol: 0x9bc0ff, rimI: 0.55,
-          mtn: 0x182236, city: 0x141a26, wallEm: 0x6e6e6e, crowdEm: 0x282828, beamOp: 0.05,
+        show: {
+          exp: 0.86, fog: 0x0a1020, fogD: 0.00038,
+          hemiSky: 0x8cb4ff, hemiGnd: 0x15361e, hemiI: 0.46,
+          keyCol: 0xffffff, keyI: 1.65, keyPos: [0, 220, 60],
+          fillCol: 0x6c96df, fillI: 0.34, rimCol: 0xffd740, rimI: 0.52,
+          wallEm: 0x525252, crowdEm: 0x0d0e14, roofCol: 0x5c687c, ledCol: 0x90d0ff,
         },
       };
-      RT.tod = 'day';
+      const LEGACY_MAP = { day: 'bright', dusk: 'warm', night: 'show' };
+      RT.tod = 'bright';
       RT.setTimeOfDay = function (mode) {
-        const P = TOD_PRESETS[mode] || TOD_PRESETS.day;
-        RT.tod = mode;
+        const keyMode = LEGACY_MAP[mode] || mode;
+        const P = TOD_PRESETS[keyMode] || TOD_PRESETS.bright;
+        RT.tod = keyMode;
         renderer.toneMappingExposure = P.exp;
         scene.background.setHex(P.fog);
         scene.fog.color.setHex(P.fog);
         scene.fog.density = P.fogD;
-        const u = RT.skyDome.userData.uniforms;
-        u.uZenith.value.setHex(P.zen); u.uMid.value.setHex(P.mid); u.uHoriz.value.setHex(P.hor);
-        u.uSunDir.value.set(...P.sunDir).normalize(); u.uSunCol.value.setHex(P.sunCol);
-        u.uCloudLit.value.setHex(P.cLit); u.uCloudShd.value.setHex(P.cShd);
-        u.uCloudAmt.value = P.cAmt; u.uStars.value = P.stars;
         hemi.color.setHex(P.hemiSky); hemi.groundColor.setHex(P.hemiGnd); hemi.intensity = P.hemiI;
         key.color.setHex(P.keyCol); key.intensity = P.keyI; key.position.set(...P.keyPos);
         fill1.color.setHex(P.fillCol); fill1.intensity = P.fillI;
         rim.color.setHex(P.rimCol); rim.intensity = P.rimI;
-        if (RT.horizon) {
-          RT.horizon.userData.mMat.color.setHex(P.mtn);
-          if (RT.horizon.userData.foothillMat) RT.horizon.userData.foothillMat.color.setHex(mode === 'day' ? 0x2f5a44 : mode === 'dusk' ? 0x353142 : 0x101c20);
-          RT.horizon.userData.bMat.emissive.setHex(mode === 'day' ? 0x0c1018 : mode === 'dusk' ? 0x3d3326 : 0x8a7248);
-          RT.horizon.userData.tMat.color.setHex(mode === 'day' ? 0x558494 : mode === 'dusk' ? 0x486270 : 0x26444e);
-          RT.horizon.userData.tMat.emissive.setHex(mode === 'day' ? 0x08161a : mode === 'dusk' ? 0x1a3030 : 0x1f4f4a);
-        }
         if (RT.wallMat) RT.wallMat.emissive.setHex(P.wallEm);
         if (RT.crowdMat) RT.crowdMat.emissive.setHex(P.crowdEm);
-        if (RT.beams) RT.beams.forEach(b => { b.material.opacity = P.beamOp; b.visible = P.beamOp > 0.001; });
-        // Bake live IBL reflection map from the sky dome!
-        const envScene = new THREE.Scene();
-        const envSky = RT.skyDome.clone();
-        envSky.material = RT.skyDome.material;
-        envScene.add(envSky);
-        if (envRT) envRT.dispose();
-        envRT = pmrem.fromScene(envScene, 0.02);
-        scene.environment = envRT.texture;
+        if (RT.roofMat) RT.roofMat.color.setHex(P.roofCol);
+        if (RT.ledMats) RT.ledMats.forEach(m => m.color.setHex(P.ledCol));
       };
 
       const stadiumGroup = new THREE.Group();
@@ -670,44 +741,76 @@
       const wallM = new THREE.Mesh(makeRibbonGeo(THREE, -46, 46, fDist, fDist, 0, E.FENCE_H, 48, 2), wallMat);
       wallM.receiveShadow = true; stadiumGroup.add(wallM);
 
-      const crowdMat = new THREE.MeshStandardMaterial({ map: tCrowd, emissiveMap: tCrowd, emissive: new THREE.Color(0x0c0c0e), roughness: 0.92, side: THREE.DoubleSide });
+      const crowdMat = new THREE.MeshStandardMaterial({ map: tCrowd, emissiveMap: tCrowd, emissive: new THREE.Color(0x18181c), roughness: 0.92, side: THREE.DoubleSide });
       RT.crowdMat = crowdMat;
-      // Open-air classic CPBL outfield bleachers (low profile so blue sky, volumetric clouds, Taiwan mountains & Taipei 101 shine!)
-      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -95, 95, a => fDist(a) + 8, a => fDist(a) + 46, 10, 28, 64, 5), crowdMat));
+
+      // 360° Multi-Tier Taipei Dome Seating Bowl (L1 lower bowl + LED Ribbon + Glass VIP Suites + L2-L4 upper bowl)
+      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 8, a => fDist(a) + 46, 10, 34, 96, 8), crowdMat));
       stadiumGroup.add(new THREE.Mesh(
-        makeRibbonGeo(THREE, -95, 95, a => fDist(a) + 46, a => fDist(a) + 48, 28, 33, 64, 4),
+        makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 46, a => fDist(a) + 48, 34, 41, 96, 6),
         new THREE.MeshBasicMaterial({ map: tRibbon, side: THREE.DoubleSide })
       ));
+      // Glass VIP Suite Concourse Ring
+      const tSuites = new THREE.CanvasTexture(makeSuiteGlassCanvas());
+      tSuites.encoding = THREE.sRGBEncoding; tSuites.wrapS = THREE.RepeatWrapping;
+      stadiumGroup.add(new THREE.Mesh(
+        makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 48, a => fDist(a) + 52, 41, 56, 96, 6),
+        new THREE.MeshStandardMaterial({ map: tSuites, emissiveMap: tSuites, emissive: new THREE.Color(0x6e5c3e), roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide })
+      ));
+      // Upper seating bowl L2-L4 rising smoothly into the vaulted dome perimeter
+      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 52, a => fDist(a) + 104, 56, 108, 96, 10), crowdMat));
+      // Upper perimeter wall sealing cleanly into dome ceiling
+      stadiumGroup.add(new THREE.Mesh(
+        makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 104, a => fDist(a) + 112, 108, 138, 96, 4),
+        new THREE.MeshStandardMaterial({ color: 0x2c3647, roughness: 0.78, side: THREE.DoubleSide })
+      ));
 
+      // Vaulted Silver-White Taipei Dome Space-Frame Roof!
+      const tRoof = new THREE.CanvasTexture(makeDomeRoofCanvas());
+      tRoof.encoding = THREE.sRGBEncoding; tRoof.wrapS = tRoof.wrapT = THREE.RepeatWrapping;
+      tRoof.repeat.set(3, 2);
+      const roofMat = new THREE.MeshStandardMaterial({ map: tRoof, color: 0xdce3ec, roughness: 0.62, metalness: 0.25, side: THREE.BackSide });
+      RT.roofMat = roofMat;
+      const domeRoof = new THREE.Mesh(new THREE.SphereGeometry(560, 48, 22, 0, Math.PI * 2, 0, Math.PI * 0.52), roofMat);
+      domeRoof.scale.set(1.06, 0.38, 1.02);
+      domeRoof.position.set(0, 68, 165);
+      stadiumGroup.add(domeRoof);
+
+      // 6 Curved 3D Structural Steel Arch Trusses spanning the vaulted ceiling
+      const trussMat = new THREE.MeshStandardMaterial({ color: 0x8f9dad, metalness: 0.72, roughness: 0.32 });
+      [-180, -90, 0, 90, 180].forEach(zOff => {
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(420, 4.2, 8, 48, Math.PI), trussMat);
+        arch.position.set(0, 74, 175 + zOff * 0.78);
+        arch.scale.set(1.08, 0.44, 1);
+        stadiumGroup.add(arch);
+      });
+      // Center longitudinal spine truss
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(10, 6, 780), trussMat);
+      spine.position.set(0, 250, 165); stadiumGroup.add(spine);
+
+      // Suspended Elliptical LED Catwalk Lighting Ring glowing bright white overhead!
+      RT.ledMats = [];
+      const catwalk = new THREE.Mesh(new THREE.TorusGeometry(275, 4.5, 10, 64), new THREE.MeshStandardMaterial({ color: 0x263142, metalness: 0.6, roughness: 0.4 }));
+      catwalk.rotation.x = Math.PI / 2; catwalk.position.set(0, 152, 165);
+      stadiumGroup.add(catwalk);
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2;
+        const lx = Math.cos(ang) * 270, lz = 165 + Math.sin(ang) * 270;
+        const lMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        RT.ledMats.push(lMat);
+        const bank = new THREE.Mesh(new THREE.BoxGeometry(28, 5, 7), lMat);
+        bank.position.set(lx, 148, lz); bank.lookAt(0, 0, 80);
+        stadiumGroup.add(bank);
+      }
+
+      // Indoor yellow foul poles rising cleanly from LF/RF corners toward upper truss ring
       [-45, 45].forEach(ang => {
         const d = E.fenceDist(45);
-        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 74, 10), new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x554000, roughness: 0.4 }));
-        p.position.set(tx(d * Math.sin(ang * DEG)), 37, d * Math.cos(ang * DEG)); stadiumGroup.add(p);
-      });
-      [[-34, 470], [-14, 495], [14, 495], [34, 470]].forEach(([ang, d]) => {
-        const lx = tx(d * Math.sin(ang * DEG)), lz = d * Math.cos(ang * DEG);
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.4, 120, 10), new THREE.MeshStandardMaterial({ color: 0x2a3344, metalness: 0.6, roughness: 0.4 }));
-        pole.position.set(lx, 60, lz); stadiumGroup.add(pole);
-        const bank = new THREE.Mesh(new THREE.BoxGeometry(34, 14, 3), new THREE.MeshBasicMaterial({ color: 0xfff8dc }));
-        bank.position.set(lx, 118, lz); bank.lookAt(0, 0, 60); stadiumGroup.add(bank);
-        // Volumetric floodlight cone shining onto the field (additive blending)
-        const beamMat = new THREE.MeshBasicMaterial({
-          color: 0xfff3d0,
-          transparent: true,
-          opacity: 0.045,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          side: THREE.DoubleSide,
-        });
-        const beam = new THREE.Mesh(new THREE.ConeGeometry(85, 320, 20, 1, true), beamMat);
-        beam.position.set(lx * 0.55, 85, lz * 0.55 + 30);
-        beam.lookAt(0, 0, 60);
-        beam.rotateX(-Math.PI / 2);
-        stadiumGroup.add(beam);
-        RT.beams.push(beam);
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 98, 10), new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x664c00, roughness: 0.35 }));
+        p.position.set(tx(d * Math.sin(ang * DEG)), 49, d * Math.cos(ang * DEG)); stadiumGroup.add(p);
       });
 
-      // 3D Dugouts cleanly OUTSIDE 1B & 3B foul lines (parallel to foul lines: rot = -side * 45deg in Three.js!)
+      // 3D Dugouts cleanly OUTSIDE 1B & 3B foul lines (parallel to foul lines)
       const dugoutMat = new THREE.MeshStandardMaterial({ color: 0x161d2b, roughness: 0.6, metalness: 0.2 });
       const dugoutRoofMat = new THREE.MeshStandardMaterial({ color: 0x0b101b, roughness: 0.5, metalness: 0.4 });
       [-1, 1].forEach(side => {
@@ -720,19 +823,22 @@
         stadiumGroup.add(roof);
       });
 
-      const jcv = document.createElement('canvas'); jcv.width = 512; jcv.height = 192;
+      // Iconic Wide Taipei Dome CF Scoreboard + Flanking LED Wing Screens!
+      const jcv = document.createElement('canvas'); jcv.width = 640; jcv.height = 192;
       RT.jumboCtx = jcv.getContext('2d');
       RT.jumboTex = new THREE.CanvasTexture(jcv); RT.jumboTex.encoding = THREE.sRGBEncoding;
       RT.jumboKey = '';
-      // Sleek compact CF Jumbotron so the sky, clouds & Taiwan mountains frame center field!
-      const jFrame = new THREE.Mesh(new THREE.BoxGeometry(108, 38, 5), new THREE.MeshStandardMaterial({ color: 0x090e1a, metalness: 0.5, roughness: 0.5 }));
-      jFrame.position.set(0, 36, 418); stadiumGroup.add(jFrame);
-      const jScreen = new THREE.Mesh(new THREE.PlaneGeometry(102, 32), new THREE.MeshBasicMaterial({ map: RT.jumboTex, side: THREE.DoubleSide }));
-      jScreen.position.set(0, 36, 415.2); jScreen.rotation.y = Math.PI; stadiumGroup.add(jScreen);
-      // Steel support legs for jumbotron
-      [-42, 42].forEach(lx => {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(4, 24, 4), new THREE.MeshStandardMaterial({ color: 0x1c2330, metalness: 0.5, roughness: 0.5 }));
-        leg.position.set(lx, 12, 419); stadiumGroup.add(leg);
+      const jFrame = new THREE.Mesh(new THREE.BoxGeometry(152, 44, 5), new THREE.MeshStandardMaterial({ color: 0x090e1a, metalness: 0.5, roughness: 0.4 }));
+      jFrame.position.set(0, 44, 422); stadiumGroup.add(jFrame);
+      const jScreen = new THREE.Mesh(new THREE.PlaneGeometry(144, 38), new THREE.MeshBasicMaterial({ map: RT.jumboTex, side: THREE.DoubleSide }));
+      jScreen.position.set(0, 44, 419.2); jScreen.rotation.y = Math.PI; stadiumGroup.add(jScreen);
+      // Flanking wing LED boards
+      const tSide = new THREE.CanvasTexture(makeSideBoardCanvas('#0d264f', '#071530')); tSide.encoding = THREE.sRGBEncoding;
+      [-114, 114].forEach(sx => {
+        const wFrame = new THREE.Mesh(new THREE.BoxGeometry(62, 34, 4), new THREE.MeshStandardMaterial({ color: 0x090e1a, metalness: 0.5, roughness: 0.4 }));
+        wFrame.position.set(sx, 43, 408); wFrame.rotation.y = sx > 0 ? -0.22 : 0.22; stadiumGroup.add(wFrame);
+        const wScr = new THREE.Mesh(new THREE.PlaneGeometry(56, 28), new THREE.MeshBasicMaterial({ map: tSide, side: THREE.DoubleSide }));
+        wScr.position.set(sx, 43, 405.6); wScr.rotation.y = Math.PI + (sx > 0 ? -0.22 : 0.22); stadiumGroup.add(wScr);
       });
 
       // Catcher's mitt
@@ -924,7 +1030,7 @@
         setHexLin(mLeather.color, '#5c2f12');
         const mJersey = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.02, side: DS });
         const mAccent = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.04, side: DS });
-        const mCap = new THREE.MeshStandardMaterial({ roughness: role === 'batter' ? 0.18 : 0.48, metalness: role === 'batter' ? 0.18 : 0.04, side: DS });
+        const mCap = new THREE.MeshStandardMaterial({ roughness: role === 'batter' ? 0.14 : 0.92, metalness: role === 'batter' ? 0.22 : 0.0, side: DS });
         const mTorso = new THREE.MeshStandardMaterial({ roughness: 0.72, metalness: 0.02, side: DS });
         setHexLin(mJersey.color, '#F37021');
         setHexLin(mAccent.color, '#0F4D3A');
@@ -1086,15 +1192,20 @@
               ear.userData.noTint = true; hg.add(ear);
             });
           }
-          // Baseball Cap / Glossy Batting Helmet
-          const crown = new THREE.Mesh(new THREE.SphereGeometry(0.44 * inv, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), mCap);
-          crown.position.set(0, 0.43 * inv, -0.01 * inv);
+          // Baseball Cap (pitcher: matte cloth, higher perch) / Glossy Batting Helmet (batter: earflap)
+          const crown = new THREE.Mesh(new THREE.SphereGeometry(0.44 * inv, 18, 14, 0, Math.PI * 2, 0, role === 'batter' ? Math.PI * 0.60 : Math.PI * 0.50), mCap);
+          crown.position.set(0, (role === 'batter' ? 0.43 : 0.47) * inv, -0.01 * inv);
           crown.scale.set(1.0, 0.96, 1.04); crown.castShadow = true; crown.userData.noTint = true; hg.add(crown);
-          const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * inv, 0.35 * inv, 0.05 * inv, 14, 1, false, -Math.PI * 0.45, Math.PI * 0.9), mCap);
-          brim.position.set(0, 0.50 * inv, 0.35 * inv); brim.rotation.x = 0.1; brim.scale.set(1.0, 1, 1.15);
+          const brim = new THREE.Mesh(new THREE.CylinderGeometry((role === 'batter' ? 0.32 : 0.35) * inv, (role === 'batter' ? 0.35 : 0.39) * inv, 0.05 * inv, 14, 1, false, -Math.PI * 0.45, Math.PI * 0.9), mCap);
+          brim.position.set(0, (role === 'batter' ? 0.50 : 0.51) * inv, (role === 'batter' ? 0.35 : 0.38) * inv); brim.rotation.x = 0.08; brim.scale.set(1.0, 1, 1.18);
           brim.userData.noTint = true; hg.add(brim);
-          const btn = new THREE.Mesh(new THREE.SphereGeometry(0.04 * inv, 8, 6), mJersey);
-          btn.position.set(0, 0.84 * inv, -0.01 * inv); btn.userData.noTint = true; hg.add(btn);
+          const btn = new THREE.Mesh(new THREE.SphereGeometry(0.042 * inv, 8, 6), mJersey);
+          btn.position.set(0, (role === 'batter' ? 0.84 : 0.88) * inv, -0.01 * inv); btn.userData.noTint = true; hg.add(btn);
+          if (role === 'pitcher') {
+            // Crisp white embroidered front cap logo patch
+            const logoPatch = new THREE.Mesh(new THREE.BoxGeometry(0.20 * inv, 0.14 * inv, 0.04 * inv), mGloveW);
+            logoPatch.position.set(0, 0.64 * inv, 0.40 * inv); logoPatch.userData.noTint = true; hg.add(logoPatch);
+          }
           if (role === 'batter') {
             // Earflap protecting pitcher-facing side (left ear for RHB, auto-mirrored for LHB!)
             const flap = new THREE.Mesh(new THREE.SphereGeometry(0.19 * inv, 12, 10), mCap);
@@ -1382,32 +1493,10 @@
         }).catch(() => {});
       }
 
-      // Fluttering CPBL stadium flags atop CF bleachers!
+      // Keep flags empty inside enclosed Taipei Dome
       RT.flags = [];
-      [-28, -18, 18, 28].forEach((ang, i) => {
-        const d = fDist(ang) + 46;
-        const fx = tx(d * Math.sin(ang * DEG)), fz = d * Math.cos(ang * DEG);
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 22, 6), new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.7, roughness: 0.3 }));
-        pole.position.set(fx, 43, fz); stadiumGroup.add(pole);
-        const flagColors = [0xf2c200, 0xf37021, 0xd0112b, 0x0e6b54];
-        const flag = new THREE.Mesh(new THREE.PlaneGeometry(11, 6, 4, 1), new THREE.MeshStandardMaterial({ color: flagColors[i], side: THREE.DoubleSide, roughness: 0.7 }));
-        flag.position.set(fx + 5.5, 51, fz); stadiumGroup.add(flag);
-        RT.flags.push(flag);
-      });
-
-      // Subtle floating sunlit atmospheric dust motes drifting across the diamond
-      const mCnt = 120, mArr = new Float32Array(mCnt * 3);
-      for (let i = 0; i < mCnt; i++) {
-        mArr[i * 3] = (Math.random() - 0.5) * 140;
-        mArr[i * 3 + 1] = 2 + Math.random() * 48;
-        mArr[i * 3 + 2] = Math.random() * 200;
-      }
-      const moteGeo = new THREE.BufferGeometry();
-      moteGeo.setAttribute('position', new THREE.BufferAttribute(mArr, 3));
-      const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xfff8e0, size: 0.55, transparent: true, opacity: 0.35, depthWrite: false }));
-      scene.add(motes); RT.motes = motes;
-
-      RT.setTimeOfDay('day');
+      RT.motes = null;
+      RT.setTimeOfDay('bright');
       RT.available = true;
       RT.ready = true;
       return true;
@@ -1448,11 +1537,23 @@
     RT.camera.fov = (2 * Math.atan(H / (2 * 1500)) * 180) / Math.PI;
     RT.camera.updateProjectionMatrix();
     const swayT = performance.now() * 0.001;
-    if (RT.skyDome && RT.skyDome.userData.uniforms) RT.skyDome.userData.uniforms.uTime.value = swayT;
     if (RT.tRibbon) RT.tRibbon.offset.x = (swayT * 0.045) % 1;
-    if (RT.flags) RT.flags.forEach((f, i) => { f.rotation.y = Math.sin(swayT * 3.8 + i) * 0.25; });
-    if (RT.horizon && RT.horizon.userData.beacon) RT.horizon.userData.beacon.visible = Math.sin(swayT * 3.5) > -0.2;
-    if (RT.motes) RT.motes.rotation.y = swayT * 0.01;
+    if (!g) {
+      // Smooth cinematic Taipei Dome camera orbit on Title Screen!
+      RT.camera.fov = 48;
+      RT.camera.updateProjectionMatrix();
+      RT.camera.position.set(Math.sin(swayT * 0.18) * 38, 36 + Math.sin(swayT * 0.12) * 8, -42);
+      RT.camera.lookAt(0, 32, 260);
+      RT.pitcher.visible = false; RT.batter.visible = false; RT.mitt.visible = false; RT.ballMesh.visible = false;
+      if (RT.pitcherGLB) RT.pitcherGLB.visible = false;
+      if (RT.batterGLB) RT.batterGLB.visible = false;
+      RT.fieldPool.forEach(r => { r.visible = false; });
+      RT.trailPool.forEach(tm => { tm.visible = false; });
+      RT.landRing.visible = false;
+      updateJumboTex(null, null);
+      RT.renderer.render(RT.scene, RT.camera);
+      return;
+    }
     const swayX = Math.sin(swayT * 0.6) * 0.06;
     const swayY = Math.cos(swayT * 0.45) * 0.04;
     RT.camera.position.set(swayX + (sh ? (Math.random() - 0.5) * sh * 0.02 : 0), 4.35 + swayY + (sh ? (Math.random() - 0.5) * sh * 0.02 : 0), -16);
@@ -1599,8 +1700,8 @@
         u.rArmPivot.rotation.set(-1.65 + sw * 0.9 + waggle * 0.4, 0, -sx * (0.25 - sw * 0.2));
         u.batPivot.rotation.set(1.25 + sw * 1.15 + waggle, 0, sx * (0.22 - sw * 1.1));
       }
-      RT.mitt.visible = !!st.mitt;
-      if (st.mitt) RT.mitt.position.set(tx(st.mitt.x), st.mitt.y, -1.6);
+      // Hide floating dark mitt sphere so strike zone & PCI stay crystal clean!
+      RT.mitt.visible = false;
     }
 
     RT.ballMesh.visible = !!st.ball;

@@ -67,11 +67,33 @@ sh setup_three.sh
 
 ## 第三步（選配）：放入真實音效（`.mp3` / `.wav`）
 
-把真實音效放到 `assets/audio/` 後重新整理（建議透過本機 HTTP 伺服器 `http://127.0.0.1:8765/` 開啟以免瀏覽器擋本地讀取）：
+把真實音效放到 `assets/audio/`，並編輯 **`assets/audio/manifest.json`** 填入檔名後重新整理（預設全為 `null`，不會產生 404）：
 
-- `assets/audio/crack.wav`（木棒擊球聲）
-- `assets/audio/mitt.wav`（捕手接球聲）
-- `assets/audio/hr.mp3`（全壘打歡呼 / 汽笛）
-- `assets/audio/crowd.mp3`（球場環境歡呼底噪）
+```json
+{
+  "crack": "assets/audio/crack.mp3",
+  "foul": "assets/audio/foul.mp3",
+  "mitt": "assets/audio/mitt.mp3",
+  "hr": "assets/audio/hr.mp3",
+  "cheer": "assets/audio/cheer.mp3",
+  "organ": "assets/audio/organ.mp3",
+  "strikeout": "assets/audio/strikeout.mp3",
+  "crowd": "assets/audio/crowd.mp3"
+}
+```
 
-*(之後只要把檔案放進來跟我說，我也能幫你做微調、燈光校色與動畫對拍！)*
+## 第四步（選配）：從 YouTube 擷取真實選手動作與球場音效（在你的 Mac 終端機操作）
+
+由於此開發沙盒無法存取 YouTube / 外部網站，若你想加入真實球星投打動作或現場收音音效，可在自己的 Mac 上執行：
+
+1. **下載 YouTube 片段音檔轉 `.mp3`**（需安裝 `yt-dlp` 與 `ffmpeg`：`brew install yt-dlp ffmpeg`）：
+   ```bash
+   # 下載音效片段
+   yt-dlp -x --audio-format mp3 -o "assets/audio/crack.%(ext)s" "YOUTUBE_URL"
+   # 用 ffmpeg 裁切出 0.8 秒木棒擊球聲
+   ffmpeg -i assets/audio/crack.mp3 -ss 00:00:12.0 -t 0.8 assets/audio/crack_cut.mp3
+   ```
+2. **從 YouTube 影片自動生成 3D 骨架動作（`.fbx`）**：
+   - 先用 `yt-dlp -f mp4 -o swing.mp4 "YOUTUBE_URL"` 下載側面／正面的清楚揮棒或投球影片（建議 2–5 秒單一選手畫面）。
+   - 上傳至免費/試用的 AI Video-to-Mocap 工具：**Plask**（plask.ai）、**Rokoko Video**（rokoko.com/products/vision）或 **Move.ai**，即可直接輸出 Mixamo 相容 `.fbx`！
+   - 將產生的 `.fbx` 放進 `assets/models/`，並填進 `assets/models/manifest.json` 即可自動載入。

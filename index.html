@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CPBL Baseball 2026 · 中華職棒</title>
-  <link rel="stylesheet" href="css/style.css?v=20261224b" />
+  <link rel="stylesheet" href="css/style.css?v=20261224c" />
 </head>
 <body>
   <div id="stage">
@@ -15,15 +15,19 @@
     <div id="title" class="screen">
       <button class="lang-toggle corner-lang" title="Switch Language (L)">EN</button>
       <div class="title-wrap">
+        <div class="edition-pill" data-i18n="editionBadge">🏟️ TAIPEI DOME EDITION · 臺北大巨蛋實況版</div>
         <div class="logo">
           <div class="logo-top">CPBL</div>
           <div class="logo-main">BASEBALL <span>2026</span></div>
+          <div class="logo-divider"></div>
           <div class="logo-zh" data-i18n="logoZh">中華職棒 · 熱血對決</div>
         </div>
         <div class="menu">
           <button class="btn big" data-go="play" data-i18n="playBall">⚾ 開始比賽</button>
-          <button class="btn" data-go="watch" data-i18n="watchCpu">📺 觀戰模式（電腦對決）</button>
-          <button class="btn" data-go="howto" data-i18n="howtoBtn">❓ 操作說明</button>
+          <div class="menu-sub">
+            <button class="btn glass" data-go="watch" data-i18n="watchCpu">📺 觀戰模式</button>
+            <button class="btn glass" data-go="howto" data-i18n="howtoBtn">❓ 操作說明</button>
+          </div>
         </div>
         <div class="team-strip" id="teamStrip"></div>
         <div class="foot" data-i18n-html="footerHtml">粉絲自製遊戲 · 球員能力值為推估數據，可於 <code>js/rosters.js</code> 自行修改</div>
@@ -125,7 +129,7 @@
       <div id="hint"></div>
       <div id="topBtns">
         <button class="ibtn" id="rosterBtn" title="Roster (R)">👥</button>
-        <button class="ibtn" id="todBtn" title="Time of Day (T)">☀️</button>
+        <button class="ibtn" id="todBtn" title="Lighting (T)">🏟️</button>
         <button class="ibtn lang-toggle" id="hudLangBtn" title="Switch Language (L)">EN</button>
         <button class="ibtn" id="drumBtn" title="Cheer drums (N)">🥁</button>
         <button class="ibtn" id="muteBtn" title="Mute (M)">🔊</button>
@@ -201,17 +205,17 @@
     </div>
   </div>
 
-  <script src="js/rosters.js?v=20261224b"></script>
-  <script src="js/engine.js?v=20261224b"></script>
-  <script src="js/i18n.js?v=20261224b"></script>
-  <script src="js/render.js?v=20261224b"></script>
-  <script src="js/render3d.js?v=20261224b"></script>
+  <script src="js/rosters.js?v=20261224c"></script>
+  <script src="js/engine.js?v=20261224c"></script>
+  <script src="js/i18n.js?v=20261224c"></script>
+  <script src="js/render.js?v=20261224c"></script>
+  <script src="js/render3d.js?v=20261224c"></script>
   <script src="js/vendor/three.min.js"></script>
   <script src="js/vendor/GLTFLoader.js"></script>
   <script src="js/vendor/fflate.min.js"></script>
   <script src="js/vendor/FBXLoader.js"></script>
-  <script src="js/render_three.js?v=20261224b"></script>
-  <script src="js/audio.js?v=20261224b"></script>
-  <script src="js/main.js?v=20261224b"></script>
+  <script src="js/render_three.js?v=20261224c"></script>
+  <script src="js/audio.js?v=20261224c"></script>
+  <script src="js/main.js?v=20261224c"></script>
 </body>
 </html>

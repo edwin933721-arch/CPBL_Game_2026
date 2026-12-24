@@ -65,8 +65,8 @@
   let drumsOn = false;
   let muted = false;
   let todIdx = 0;
-  const TOD_MODES = ['day', 'dusk', 'night'];
-  const TOD_ICONS = ['☀️', '🌅', '🌙'];
+  const TOD_MODES = ['bright', 'warm', 'show'];
+  const TOD_ICONS = ['🏟️', '☀️', '✨'];
   let lastTime = 0;
 
   // Custom pre-game lineups (cloned arrays; never mutate CPBL_TEAMS originals)
@@ -186,8 +186,8 @@
   function renderTeamStrip() {
     const el = $('teamStrip');
     el.innerHTML = TEAMS.map((t, i) =>
-      `<div class="team-chip" data-idx="${i}" style="background:${t.color};color:${t.text}">
-        ${I.tShort(t)}<small>${I.tSub(t)}</small>
+      `<div class="team-chip" data-idx="${i}" style="--tc:${t.color}">
+        ${I.tShort(t)}<small>${I.tSub(t)}</small><span class="tc-city">${t.city || ''}</span>
       </div>`
     ).join('');
     el.querySelectorAll('.team-chip').forEach(ch => {
@@ -338,6 +338,7 @@
 
   function openSetup() {
     state = 'menu';
+    S.setAmbience(false);
     showHud(false);
     showScreen('setup');
     renderSetupGrids();
@@ -346,6 +347,7 @@
   function openTitle() {
     state = 'menu';
     pausedFrom = null;
+    S.setAmbience(false);
     S.stopDrums();
     drumsOn = false;
     $('drumBtn').classList.add('off');
@@ -389,6 +391,7 @@
     lastMsg = null;
     showScreen(null);
     showHud(true);
+    S.setAmbience(true);
     updateHud();
     if (drumsOn) S.startDrums();
     beginHalf();
@@ -893,6 +896,7 @@
       return;
     }
     pausedFrom = state;
+    S.setAmbience(false);
     $('pauseLine').innerHTML = buildLinescoreTable();
     $('bullpenBtn').classList.toggle('hidden', userSide === null);
     showScreen('pause');
@@ -902,6 +906,7 @@
     if (!pausedFrom) return;
     state = pausedFrom;
     pausedFrom = null;
+    S.setAmbience(true);
     showScreen(null);
   }
 
@@ -1053,6 +1058,7 @@
   function showFinal() {
     state = 'final';
     pausedFrom = null;
+    S.setAmbience(false);
     hidePitchUI();
     clearMsg();
     setHint('');
@@ -1233,7 +1239,7 @@
       if (go === 'title') openTitle();
       else if (go === 'play') { mode = 'play'; openSetup(); }
       else if (go === 'watch') { mode = 'watch'; openSetup(); }
-      else if (go === 'howto') { showScreen('howto'); }
+      else if (go === 'howto') { S.setAmbience(false); showScreen('howto'); }
     });
   });
   document.querySelectorAll('.lang-toggle').forEach(btn => {
@@ -1439,17 +1445,23 @@
     const showPci = isBatting && ['bat_wait', 'windup', 'flight'].includes(state);
     const showTarget = isPitching && (state === 'pitch_aim' || state === 'pitch_meter');
     const effPower = showPci && (powerMode || shiftHeld);
-    // Power Pros pitch landing prediction ring (earlier/clearer on Rookie/Veteran)
+    // Progressive Power Pros pitch landing prediction (starts subtle & early-line, converges late to true spot!)
     let landingRing = null;
     if (isBatting && state === 'flight' && curPitch) {
-      const revealMap = { rookie: 0.06, veteran: 0.18, allstar: 0.40, legend: 0.62 };
-      const revU = revealMap[game.opt.difficulty] != null ? revealMap[game.opt.difficulty] : 0.2;
-      if (flightU >= revU && flightU <= 1.18) {
+      const revMap = { rookie: 0.28, veteran: 0.38, allstar: 0.48, legend: 0.58 };
+      const lockMap = { rookie: 0.86, veteran: 0.92, allstar: 0.96, legend: 0.99 };
+      const revU = revMap[game.opt.difficulty] != null ? revMap[game.opt.difficulty] : 0.38;
+      const lockU = lockMap[game.opt.difficulty] != null ? lockMap[game.opt.difficulty] : 0.92;
+      if (flightU >= revU && flightU <= 1.12) {
+        const p = E.clamp((flightU - revU) / Math.max(0.05, lockU - revU), 0, 1);
+        const c = p * p * (3 - 2 * p);
+        const pred0x = curPitch.loc.x - curPitch.brk.x * 0.72;
+        const pred0y = curPitch.loc.y - curPitch.brk.y * 0.62;
         landingRing = {
-          x: curPitch.loc.x,
-          y: curPitch.loc.y,
+          x: pred0x + (curPitch.loc.x - pred0x) * c,
+          y: pred0y + (curPitch.loc.y - pred0y) * c,
           u: flightU,
-          alpha: E.clamp((flightU - revU) / 0.16, 0, 1),
+          p,
           color: E.PITCHES[curPitch.type]?.color || '#ffffff',
         };
       }
@@ -1457,6 +1469,7 @@
     const stCatch = {
       game,
       mode: 'catcher',
+      batSide: game.batSide(),
       pitcherPhase,
       mitt: mittPos,
       marks: pitchMarks,

@@ -537,8 +537,56 @@
         model.updateMatrixWorld(true);
         const box2 = new THREE.Box3().setFromObject(model);
         model.position.y -= box2.min.y;
-        model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        model.traverse(o => {
+          if (o.isMesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+            // DoubleSide ensures mirrored left-handed characters (scale.x = -1) never turn inside-out!
+            if (o.material) {
+              const mats = Array.isArray(o.material) ? o.material : [o.material];
+              mats.forEach(m => { m.side = THREE.DoubleSide; });
+            }
+          }
+        });
         return model;
+      }
+      RT._tint = tintCharacter;
+      function tintCharacter(model, colorHex) {
+        if (!model) return;
+        const c = new THREE.Color();
+        setHexLin(c, colorHex);
+        model.traverse(o => {
+          if (o.isMesh && o.material && !o.userData.noTint) {
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            mats.forEach(m => {
+              // Subtle jersey tint for untextured Mixamo mannequins (Y Bot / X Bot) while keeping skin/textured models clean
+              if (m.color && !m.map) m.color.copy(c).lerp(new THREE.Color(0.5, 0.5, 0.5), 0.25);
+            });
+          }
+        });
+      }
+      function attachBatToHand(model) {
+        let handBone = null;
+        model.traverse(o => {
+          if (!handBone && o.isBone && /righthand$/i.test(o.name.replace(/[:_\s]/g, ''))) {
+            handBone = o;
+          }
+        });
+        if (!handBone) return;
+        const batGroup = new THREE.Group();
+        const mGrip = new THREE.MeshStandardMaterial({ color: 0x1a1a1d, roughness: 0.65 });
+        const mWood = new THREE.MeshStandardMaterial({ color: 0xc9965c, roughness: 0.3 });
+        // Scale bat relative to bone world scale so it looks like a 33-inch maple bat
+        const wScale = new THREE.Vector3();
+        model.updateMatrixWorld(true);
+        handBone.getWorldScale(wScale);
+        const inv = wScale.y > 0.001 ? 1 / wScale.y : 1;
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * inv, 0.08 * inv, 1.0 * inv, 10), mGrip);
+        grip.position.y = 0.5 * inv; grip.userData.noTint = true;
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * inv, 0.09 * inv, 2.2 * inv, 10), mWood);
+        barrel.position.y = 2.0 * inv; barrel.userData.noTint = true;
+        batGroup.add(grip); batGroup.add(barrel);
+        handBone.add(batGroup);
       }
       function pickClip(clips, words) {
         if (!clips || !clips.length) return null;
@@ -546,15 +594,15 @@
         for (const w of words) { const f = clips.find(c => low(c).includes(w)); if (f) return f; }
         return clips[0];
       }
-      function setupCharacterMixer(key, gltf, actionWords, idleWords) {
-        const model = fitGLB(gltf.scene, 6.1);
+      function setupCharacterMixer(key, model, animations, actionWords, idleWords) {
+        fitGLB(model, 6.1);
         const wrapper = new THREE.Group();
         wrapper.add(model);
         scene.add(wrapper);
-        if (gltf.animations && gltf.animations.length) {
+        if (animations && animations.length) {
           const mixer = new THREE.AnimationMixer(model);
-          const actClip = pickClip(gltf.animations, actionWords);
-          const idleClip = pickClip(gltf.animations, idleWords);
+          const actClip = pickClip(animations, actionWords);
+          const idleClip = pickClip(animations, idleWords);
           const actAction = actClip ? mixer.clipAction(actClip) : null;
           if (actAction) { actAction.play(); actAction.paused = true; }
           const idleAction = (idleClip && idleClip !== actClip) ? mixer.clipAction(idleClip) : null;
@@ -562,29 +610,39 @@
         }
         return wrapper;
       }
+      function loadModelAuto(url, onLoad) {
+        const isFBX = /\.fbx$/i.test(url);
+        if (isFBX) {
+          if (!THREE.FBXLoader) { console.warn('FBXLoader not installed yet - run: sh setup_three.sh'); return; }
+          new THREE.FBXLoader().load(url, obj => onLoad(obj, obj.animations || []), undefined, err => console.warn('FBX load error:', url, err));
+        } else {
+          if (!THREE.GLTFLoader) { console.warn('GLTFLoader not installed'); return; }
+          new THREE.GLTFLoader().load(url, gltf => onLoad(gltf.scene, gltf.animations || []), undefined, err => console.warn('GLB load error:', url, err));
+        }
+      }
 
-      if (THREE.GLTFLoader && root.fetch) {
+      if (root.fetch && (THREE.GLTFLoader || THREE.FBXLoader)) {
         fetch('assets/models/manifest.json').then(r => r.ok ? r.json() : null).then(man => {
           if (!man) return;
-          const loader = new THREE.GLTFLoader();
           if (man.stadium) {
-            loader.load(man.stadium, gltf => {
-              gltf.scene.scale.setScalar(STADIUM_SCALE);
-              gltf.scene.traverse(o => { if (o.isMesh) { o.receiveShadow = true; } });
-              stadiumGroup.visible = false; scene.add(gltf.scene);
+            loadModelAuto(man.stadium, (model) => {
+              model.scale.setScalar(STADIUM_SCALE);
+              model.traverse(o => { if (o.isMesh) { o.receiveShadow = true; } });
+              stadiumGroup.visible = false; scene.add(model);
             });
           }
           if (man.pitcher) {
-            loader.load(man.pitcher, gltf => {
+            loadModelAuto(man.pitcher, (model, anims) => {
               RT.pitcher.visible = false;
-              RT.pitcherGLB = setupCharacterMixer('pitcher', gltf, ['pitch', 'windup', 'throw'], ['idle', 'ready']);
+              RT.pitcherGLB = setupCharacterMixer('pitcher', model, anims, ['pitch', 'windup', 'throw', 'mixamo'], ['idle', 'ready']);
               RT.pitcherGLB.rotation.y = Math.PI; // face home plate (-Z)
             });
           }
           if (man.batter) {
-            loader.load(man.batter, gltf => {
+            loadModelAuto(man.batter, (model, anims) => {
               RT.batter.visible = false;
-              RT.batterGLB = setupCharacterMixer('batter', gltf, ['swing', 'hit', 'bat', 'strike'], ['idle', 'ready']);
+              RT.batterGLB = setupCharacterMixer('batter', model, anims, ['swing', 'hit', 'bat', 'strike', 'mixamo'], ['idle', 'ready']);
+              attachBatToHand(model);
             });
           }
         }).catch(() => {});
@@ -631,6 +689,7 @@
       const pStrideZ = Math.max(0, Math.min(1, (ph - 0.35) / 0.45)) * 5.2;
       pObj.position.set(0, 0.83, 60.5 - pStrideZ);
       if (RT.pitcherGLB && RT.mixers.pitcher && RT.mixers.pitcher.actAction) {
+        if (RT._tint) RT._tint(RT.pitcherGLB, g.fld.color);
         // Scrub Mixamo/mocap pitch animation directly to pitcherPhase (0..1)
         const mx = RT.mixers.pitcher;
         mx.actAction.paused = false;
@@ -663,6 +722,7 @@
       bObj.visible = true;
       bObj.position.set(tx(sx * 3.05), 0, 0.65);
       if (RT.batterGLB && RT.mixers.batter && RT.mixers.batter.actAction) {
+        if (RT._tint) RT._tint(RT.batterGLB, g.bat.color);
         const mx = RT.mixers.batter;
         RT.batterGLB.rotation.y = sx * Math.PI * 0.42;
         RT.batterGLB.scale.x = sx < 0 ? -1 : 1;

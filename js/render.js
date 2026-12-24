@@ -984,21 +984,19 @@
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(i + 1, p.x, p.y + 0.5);
     });
 
-    // glassmorphic MLB The Show style strike zone
+    // ultra-clean non-obstructing strike zone
     if (st.showZone) {
       const a = cam.proj(Z.x0, Z.y1, 0), b = cam.proj(Z.x1, Z.y0, 0);
-      ctx.fillStyle = 'rgba(255,255,255,0.035)';
-      ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-      ctx.strokeStyle = 'rgba(255,255,255,0.72)'; ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.38)'; ctx.lineWidth = 1.6;
       ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
-      ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.lineWidth = 1;
       for (let i = 1; i < 3; i++) {
         const xx = a.x + (b.x - a.x) * i / 3, yy = a.y + (b.y - a.y) * i / 3;
         ctx.beginPath(); ctx.moveTo(xx, a.y); ctx.lineTo(xx, b.y); ctx.moveTo(a.x, yy); ctx.lineTo(b.x, yy); ctx.stroke();
       }
     }
 
-    // Progressive Power Pros pitch landing prediction ring (starts subtle/early-line, converges late to true spot!)
+    // Crisp hollow converging pitch landing prediction ring (ZERO dark fill!)
     if (st.landingRing) {
       const lr = st.landingRing;
       const p = cam.proj(lr.x, lr.y, 0);
@@ -1009,65 +1007,70 @@
         const rInner = 13;
         const rOuter = rInner + (1 - prog) * 26;
         ctx.save();
-        // Faint translucent inner spot only clarifies as ball nears plate
-        ctx.globalAlpha = 0.16 + prog * 0.68;
-        ctx.fillStyle = sweet ? 'rgba(255,215,64,0.18)' : 'rgba(255,255,255,0.08)';
-        ctx.beginPath(); ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = sweet ? '#ffd740' : 'rgba(255,255,255,0.85)';
-        ctx.lineWidth = sweet ? 2.4 : 1.5;
-        ctx.beginPath(); ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2); ctx.stroke();
-        // Converging translucent outer ring
-        ctx.globalAlpha = 0.20 + prog * 0.65;
-        ctx.strokeStyle = ringCol; ctx.lineWidth = sweet ? 2.6 : 1.8;
+        ctx.globalAlpha = 0.28 + prog * 0.65;
+        ctx.strokeStyle = sweet ? '#ffd740' : ringCol;
+        ctx.lineWidth = sweet ? 2.4 : 1.7;
         ctx.beginPath(); ctx.arc(p.x, p.y, rOuter, 0, Math.PI * 2); ctx.stroke();
+        if (prog > 0.35) {
+          ctx.globalAlpha = (prog - 0.35) * 1.1;
+          ctx.strokeStyle = sweet ? '#fff8cc' : 'rgba(255,255,255,0.75)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2); ctx.stroke();
+        }
         ctx.restore();
       }
     }
 
-    // Sleek Translucent Bat / Frame PCI (replaces heavy dark blobs!)
+    // Optimized Hollow-Center Translucent PCI: 'bat' (glass bat silhouette) or 'frame' (minimalist arcs)
     if (st.pci) {
       const c = cam.proj(st.pci.x, st.pci.y, 0);
       const ex = cam.proj(st.pci.x + st.pciSize.rx, st.pci.y, 0), ey = cam.proj(st.pci.x, st.pci.y + st.pciSize.ry, 0);
       const rx = ex.x - c.x, ry = c.y - ey.y;
       const pwr = !!st.powerMode;
-      const handleDir = st.batSide === 'L' ? 1 : -1; // LHB handle on right, RHB handle on left
+      const style = st.pciStyle || 'bat';
+      const handleDir = st.batSide === 'L' ? 1 : -1;
       ctx.save();
-      // Ultra-clean translucent outer frame oval
-      ctx.fillStyle = pwr ? 'rgba(255, 85, 35, 0.08)' : 'rgba(255, 255, 255, 0.04)';
-      ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = pwr ? 'rgba(255, 95, 45, 0.85)' : 'rgba(255, 255, 255, 0.52)';
-      ctx.lineWidth = pwr ? 2.1 : 1.5;
+      // Ultra-light outer contact oval
+      ctx.strokeStyle = pwr ? 'rgba(255, 105, 50, 0.85)' : 'rgba(255, 255, 255, 0.38)';
+      ctx.lineWidth = pwr ? 2.0 : 1.3;
       ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
 
-      // Center translucent baseball bat barrel silhouette
-      const bLen = rx * 0.92;
-      const barrelR = Math.max(7, ry * 0.34);
-      const handleR = Math.max(3, barrelR * 0.42);
-      const tipX = c.x - handleDir * bLen;
-      const endX = c.x + handleDir * (bLen * 0.88);
-      const midX = c.x + handleDir * (bLen * 0.16);
-      ctx.beginPath();
-      ctx.moveTo(tipX, c.y - barrelR);
-      ctx.lineTo(c.x - handleDir * (bLen * 0.12), c.y - barrelR);
-      ctx.quadraticCurveTo(midX, c.y - handleR * 1.15, endX, c.y - handleR);
-      ctx.lineTo(endX, c.y + handleR);
-      ctx.quadraticCurveTo(midX, c.y + handleR * 1.15, c.x - handleDir * (bLen * 0.12), c.y + barrelR);
-      ctx.lineTo(tipX, c.y + barrelR);
-      ctx.quadraticCurveTo(tipX - handleDir * barrelR * 0.55, c.y, tipX, c.y - barrelR);
-      ctx.closePath();
-      ctx.fillStyle = pwr ? 'rgba(255, 110, 50, 0.28)' : 'rgba(255, 255, 255, 0.22)';
-      ctx.fill();
-      ctx.strokeStyle = pwr ? 'rgba(255, 195, 95, 0.92)' : 'rgba(255, 255, 255, 0.78)';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
+      if (style === 'frame') {
+        // Minimalist MLB The Show style hollow bracket arcs
+        ctx.strokeStyle = pwr ? 'rgba(255, 185, 85, 0.90)' : 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = 2.2;
+        const irx = rx * 0.48, iry = ry * 0.48;
+        ctx.beginPath(); ctx.ellipse(c.x, c.y, irx, iry, 0, -0.75, 0.75); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(c.x, c.y, irx, iry, 0, Math.PI - 0.75, Math.PI + 0.75); ctx.stroke();
+      } else {
+        // Ultra-clear glass bat barrel silhouette with hollow sweet-spot ring
+        const bLen = rx * 0.92;
+        const barrelR = Math.max(7, ry * 0.32);
+        const handleR = Math.max(3, barrelR * 0.40);
+        const tipX = c.x - handleDir * bLen;
+        const endX = c.x + handleDir * (bLen * 0.88);
+        const midX = c.x + handleDir * (bLen * 0.16);
+        ctx.beginPath();
+        ctx.moveTo(tipX, c.y - barrelR);
+        ctx.lineTo(c.x - handleDir * (bLen * 0.12), c.y - barrelR);
+        ctx.quadraticCurveTo(midX, c.y - handleR * 1.15, endX, c.y - handleR);
+        ctx.lineTo(endX, c.y + handleR);
+        ctx.quadraticCurveTo(midX, c.y + handleR * 1.15, c.x - handleDir * (bLen * 0.12), c.y + barrelR);
+        ctx.lineTo(tipX, c.y + barrelR);
+        ctx.quadraticCurveTo(tipX - handleDir * barrelR * 0.55, c.y, tipX, c.y - barrelR);
+        ctx.closePath();
+        ctx.fillStyle = pwr ? 'rgba(255, 110, 50, 0.14)' : 'rgba(255, 255, 255, 0.11)';
+        ctx.fill();
+        ctx.strokeStyle = pwr ? 'rgba(255, 180, 90, 0.92)' : 'rgba(255, 255, 255, 0.75)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
 
-      // Subtle sweet-spot diamond glint on barrel center
-      ctx.fillStyle = pwr ? '#ffea00' : 'rgba(255, 232, 128, 0.88)';
-      ctx.beginPath();
-      ctx.moveTo(c.x, c.y - 4); ctx.lineTo(c.x + 4, c.y); ctx.lineTo(c.x, c.y + 4); ctx.lineTo(c.x - 4, c.y);
-      ctx.closePath(); ctx.fill();
+      // HOLLOW open center sweet-spot ring (no solid dot covering the white ball!)
+      ctx.strokeStyle = pwr ? '#ffea00' : 'rgba(255, 236, 150, 0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(c.x, c.y, 6, 0, Math.PI * 2); ctx.stroke();
 
-      // Tiny power mode pill beneath cursor
       if (pwr) {
         ctx.fillStyle = 'rgba(255, 65, 20, 0.86)';
         ctx.fillRect(c.x - 22, c.y + ry + 5, 44, 15);

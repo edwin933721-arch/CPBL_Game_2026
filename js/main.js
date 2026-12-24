@@ -83,6 +83,7 @@
   let powerMode = false;
   let shiftHeld = false;
   let stealArmed = false;
+  let pciStyle = 'bat'; // 'bat' | 'frame'
   let hitStop = 0;
 
   // keyboard movement for PCI
@@ -147,6 +148,8 @@
       stBtn.classList.toggle('active-steal', stealArmed && can);
       stBtn.textContent = I.t('stealBtn');
     }
+    const pciBtn = $('pciToggleBtn');
+    if (pciBtn) pciBtn.textContent = I.t(pciStyle === 'bat' ? 'pciBatBtn' : 'pciFrameBtn');
   }
 
   // ------------------------------------------------------------------ scaling & coords
@@ -1193,6 +1196,10 @@
         powerMode = !powerMode;
         S.click();
         updateBatActionsUI();
+      } else if (e.code === 'KeyP') {
+        pciStyle = pciStyle === 'bat' ? 'frame' : 'bat';
+        S.click();
+        updateBatActionsUI();
       } else if (e.code === 'KeyG') {
         if (game.canSteal()) {
           stealArmed = !stealArmed;
@@ -1264,6 +1271,7 @@
   });
   if ($('rosterBtn')) $('rosterBtn').addEventListener('click', () => { S.init(); S.click(); openRosterFromGame(); });
   if ($('pwrToggleBtn')) $('pwrToggleBtn').addEventListener('click', e => { e.stopPropagation(); S.init(); S.click(); powerMode = !powerMode; updateBatActionsUI(); });
+  if ($('pciToggleBtn')) $('pciToggleBtn').addEventListener('click', e => { e.stopPropagation(); S.init(); S.click(); pciStyle = pciStyle === 'bat' ? 'frame' : 'bat'; updateBatActionsUI(); });
   if ($('stealBtn')) $('stealBtn').addEventListener('click', e => { e.stopPropagation(); S.init(); if (game && game.canSteal()) { stealArmed = !stealArmed; S.click(); updateBatActionsUI(); } });
   if ($('todBtn')) $('todBtn').addEventListener('click', () => { S.init(); cycleTimeOfDay(); });
   $('drumBtn').addEventListener('click', toggleDrums);
@@ -1482,6 +1490,7 @@
       swing: swingAnim,
       pci: showPci ? pci : null,
       pciSize: showPci ? game.pciSize(effPower ? 'power' : pciSwingType) : null,
+      pciStyle,
       powerMode: effPower,
       pwrLabel: I.t('pwrCursorLabel'),
       stealArmed,

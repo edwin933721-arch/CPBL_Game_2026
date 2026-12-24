@@ -373,7 +373,7 @@
       scene.add(stadiumGroup);
 
       const maxAniso = renderer.capabilities.getMaxAnisotropy ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
-      const tField = new THREE.CanvasTexture(makeFieldCanvas()); tField.encoding = THREE.sRGBEncoding; tField.anisotropy = maxAniso;
+      const tField = new THREE.CanvasTexture(makeFieldCanvas()); tField.encoding = THREE.sRGBEncoding; tField.anisotropy = maxAniso; tField.flipY = false;
       const tCrowd = new THREE.CanvasTexture(makeCrowdCanvas()); tCrowd.encoding = THREE.sRGBEncoding; tCrowd.wrapS = tCrowd.wrapT = THREE.RepeatWrapping;
       const tWall = new THREE.CanvasTexture(makeAdWallCanvas()); tWall.encoding = THREE.sRGBEncoding; tWall.wrapS = THREE.RepeatWrapping;
       const tRibbon = new THREE.CanvasTexture(makeRibbonCanvas()); tRibbon.encoding = THREE.sRGBEncoding; tRibbon.wrapS = THREE.RepeatWrapping;

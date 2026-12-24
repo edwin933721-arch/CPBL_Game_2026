@@ -1202,9 +1202,10 @@
       function analyzePitchClip(model, mixer, action, clip) {
         const hips = findBone(model, /hips$/i);
         const rHand = findBone(model, /righthand$/i);
-        if (!hips || !rHand || !clip) return { releaseU: 0.55, baseYaw: Math.PI, dur: 2.0 };
+        if (!hips || !rHand || !clip) return { releaseU: 0.55, followEndU: 0.67, baseYaw: Math.PI, dur: 2.0 };
         const N = 80, hPos = [], rPos = [];
         const tmp = new THREE.Vector3();
+        model.rotation.y = 0;
         action.paused = false;
         for (let i = 0; i <= N; i++) {
           action.time = (i / N) * clip.duration;
@@ -1214,28 +1215,57 @@
           rHand.getWorldPosition(tmp); rPos.push(tmp.clone());
         }
         action.time = 0; mixer.update(0); action.paused = true;
-        // 1. Primary forward direction directly from chest/head bone local +Z at u = 0
-        action.time = 0; mixer.update(0); model.updateMatrixWorld(true);
-        const dir = new THREE.Vector3(0, 0, 1);
-        const frontBone = findBone(model, /spine2$/i) || findBone(model, /spine1$/i) || findBone(model, /head$/i);
-        if (frontBone) {
-          const q = new THREE.Quaternion();
-          frontBone.getWorldQuaternion(q);
-          dir.applyQuaternion(q).setY(0);
+        // 1. Find maximum horizontal hips stride from rubber (unambiguous true throwing direction!)
+        let maxStrideI = 1, maxStrideDist = 0;
+        for (let i = 1; i <= N; i++) {
+          const d = Math.hypot(hPos[i].x - hPos[0].x, hPos[i].z - hPos[0].z);
+          if (d > maxStrideDist) { maxStrideDist = d; maxStrideI = i; }
         }
-        if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
-        dir.normalize();
-        // 2. True release frame = peak forward hand velocity projected onto throwDir (between 25% and 80%)
-        let peakI = Math.floor(N * 0.52), peakFwd = -Infinity;
-        for (let i = Math.floor(N * 0.25); i <= Math.floor(N * 0.80); i++) {
+        let dir;
+        if (maxStrideDist > 0.35) {
+          dir = new THREE.Vector3(hPos[maxStrideI].x - hPos[0].x, 0, hPos[maxStrideI].z - hPos[0].z).normalize();
+        } else {
+          // Fallback for in-place clips without hips translation
+          let peakI = Math.floor(N * 0.52), peakSpd = 0;
+          for (let i = Math.floor(N * 0.20); i <= Math.floor(N * 0.80); i++) {
+            const spd = rPos[i].distanceTo(rPos[i - 1]);
+            if (spd > peakSpd) { peakSpd = spd; peakI = i; }
+          }
+          dir = new THREE.Vector3().subVectors(rPos[Math.min(N, peakI + 1)], rPos[Math.max(0, peakI - 1)]).setY(0);
+          if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
+          dir.normalize();
+          maxStrideI = peakI;
+        }
+        // 2. Find true release frame = peak forward hand velocity projected onto dir near maxStrideI
+        let releaseI = maxStrideI, peakFwd = -Infinity;
+        for (let i = Math.max(1, maxStrideI - 14); i <= Math.min(N, maxStrideI + 2); i++) {
           const vel = new THREE.Vector3().subVectors(rPos[i], rPos[i - 1]).setY(0);
           const fwd = vel.dot(dir);
-          if (fwd > peakFwd) { peakFwd = fwd; peakI = i; }
+          if (fwd > peakFwd) { peakFwd = fwd; releaseI = i; }
         }
-        const releaseU = peakI / N;
-        // Align dir (dx, dz) straight toward home plate (0, 0, -1): yaw = atan2(dx, -dz)
+        const releaseU = releaseI / N;
+        // 3. Hold follow-through in athletic finish pose — stop before hips walk back to rubber!
+        let followEndI = maxStrideI;
+        if (maxStrideDist > 0.35) {
+          for (let j = maxStrideI; j <= N; j++) {
+            const proj = new THREE.Vector3().subVectors(hPos[j], hPos[0]).setY(0).dot(dir);
+            if (proj >= maxStrideDist * 0.85) followEndI = j;
+            else break;
+          }
+        } else {
+          followEndI = Math.min(N, releaseI + 10);
+        }
+        const followEndU = Math.min(0.95, Math.min(followEndI / N, releaseU + 0.12));
+        // Rotate (dir.x, 0, dir.z) straight toward home plate (0, 0, -1): yaw = atan2(dx, -dz)
         const baseYaw = Math.atan2(dir.x, -dir.z);
-        return { releaseU, baseYaw, rHand, hips, dur: clip.duration };
+        RT._pitchDebug = {
+          baseYawDeg: Math.round(baseYaw * 180 / Math.PI),
+          releaseU: +releaseU.toFixed(3),
+          followEndU: +followEndU.toFixed(3),
+          maxStrideU: +(maxStrideI / N).toFixed(3),
+          maxStrideDist: +maxStrideDist.toFixed(2),
+        };
+        return { releaseU, followEndU, baseYaw, rHand, hips, dur: clip.duration };
       }
       function analyzeSwingClip(model, mixer, action, clip) {
         const hips = findBone(model, /hips$/i);
@@ -1494,11 +1524,12 @@
         if (RT._updateGear) RT._updateGear(RT.pitcherGLB, g.fld, pIdx + 4, !st.ball);
         const mx = RT.mixers.pitcher;
         const relU = (mx.meta && mx.meta.releaseU) ? mx.meta.releaseU : 0.55;
+        const endU = (mx.meta && mx.meta.followEndU) ? mx.meta.followEndU : Math.min(0.95, relU + 0.25);
         // Alive subtle pre-pitch breathing when idle (ph === 0)
         const idleBreath = ph <= 0.001 ? Math.sin(swayT * 2.2) * 0.009 + 0.01 : 0;
         const clipU = ph <= 0.001
           ? idleBreath
-          : (ph <= 0.85 ? (ph / 0.85) * relU : relU + ((ph - 0.85) / 0.15) * (1 - relU));
+          : (ph <= 0.85 ? (ph / 0.85) * relU : relU + ((ph - 0.85) / 0.15) * (endU - relU));
         pObj.position.set(0, 0.83, 60.5);
         RT.pitcherGLB.scale.x = hand < 0 ? -1 : 1;
         mx.actAction.paused = false;

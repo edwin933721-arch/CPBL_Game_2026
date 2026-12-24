@@ -463,16 +463,16 @@
         stadiumGroup.add(beam);
       });
 
-      // 3D Dugouts along 1B & 3B foul territory
+      // 3D Dugouts cleanly OUTSIDE 1B & 3B foul lines (parallel to foul lines: rot = -side * 45deg in Three.js!)
       const dugoutMat = new THREE.MeshStandardMaterial({ color: 0x161d2b, roughness: 0.6, metalness: 0.2 });
       const dugoutRoofMat = new THREE.MeshStandardMaterial({ color: 0x0b101b, roughness: 0.5, metalness: 0.4 });
       [-1, 1].forEach(side => {
-        const dx = tx(side * 68), dz = 28;
-        const dug = new THREE.Mesh(new THREE.BoxGeometry(10, 7.5, 62), dugoutMat);
-        dug.position.set(dx, 3.75, dz); dug.rotation.y = side * Math.PI * 0.25;
+        const dx = tx(side * 96), dz = 32;
+        const dug = new THREE.Mesh(new THREE.BoxGeometry(10, 7.5, 56), dugoutMat);
+        dug.position.set(dx, 3.75, dz); dug.rotation.y = -side * Math.PI * 0.25;
         dug.castShadow = true; dug.receiveShadow = true; stadiumGroup.add(dug);
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(12, 1.2, 65), dugoutRoofMat);
-        roof.position.set(dx, 7.8, dz); roof.rotation.y = side * Math.PI * 0.25;
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(12, 1.2, 59), dugoutRoofMat);
+        roof.position.set(dx, 7.8, dz); roof.rotation.y = -side * Math.PI * 0.25;
         stadiumGroup.add(roof);
       });
 
@@ -756,8 +756,8 @@
       function analyzePitchClip(model, mixer, action, clip) {
         const hips = findBone(model, /hips$/i);
         const rHand = findBone(model, /righthand$/i);
-        if (!hips || !rHand || !clip) return { releaseU: 0.6, baseYaw: Math.PI, releaseLocal: { x: 1.5, y: 5.5, z: -2.0 } };
-        const N = 60, hPos = [], rPos = [];
+        if (!hips || !rHand || !clip) return { releaseU: 0.55, baseYaw: Math.PI, dur: 2.0 };
+        const N = 80, hPos = [], rPos = [];
         const tmp = new THREE.Vector3();
         action.paused = false;
         for (let i = 0; i <= N; i++) {
@@ -768,54 +768,70 @@
           rHand.getWorldPosition(tmp); rPos.push(tmp.clone());
         }
         action.time = 0; mixer.update(0); action.paused = true;
-        // Throwing direction = vector from start hips toward follow-through hips (or max-speed hand direction)
-        let peakI = Math.floor(N * 0.5), peakSpd = 0;
-        for (let i = Math.floor(N * 0.25); i <= Math.floor(N * 0.85); i++) {
-          const sp = rPos[i].distanceTo(rPos[i - 1]);
-          if (sp > peakSpd) { peakSpd = sp; peakI = i; }
+        // 1. Primary throw direction from hip stride (start -> follow-through)
+        const dir = new THREE.Vector3().subVectors(hPos[N], hPos[0]).setY(0);
+        if (dir.lengthSq() < 0.05) {
+          // fallback: max hand reach away from hips
+          let bestD = 0;
+          for (let i = 0; i <= N; i++) {
+            const d = new THREE.Vector3().subVectors(rPos[i], hPos[i]).setY(0);
+            if (d.lengthSq() > bestD) { bestD = d.lengthSq(); dir.copy(d); }
+          }
+        }
+        dir.normalize();
+        // 2. True release frame = peak forward hand velocity projected onto throwDir (between 25% and 80%)
+        let peakI = Math.floor(N * 0.52), peakFwd = -Infinity;
+        for (let i = Math.floor(N * 0.25); i <= Math.floor(N * 0.80); i++) {
+          const vel = new THREE.Vector3().subVectors(rPos[i], rPos[i - 1]).setY(0);
+          const fwd = vel.dot(dir);
+          if (fwd > peakFwd) { peakFwd = fwd; peakI = i; }
         }
         const releaseU = peakI / N;
-        const followI = Math.min(N, peakI + 6);
-        // Use hand velocity direction around release (more accurate than hips alone)
-        const dir = new THREE.Vector3().subVectors(rPos[Math.min(N, peakI + 2)], rPos[Math.max(0, peakI - 2)]);
-        dir.y = 0;
-        if (dir.lengthSq() < 0.001) dir.subVectors(hPos[followI], hPos[0]).setY(0);
-        dir.normalize();
-        // Align throwDir to home plate (0, 0, -1): yaw = atan2(dx, -dz)
+        // Align throwDir (dx, dz) straight toward home plate (0, 0, -1): yaw = atan2(dx, -dz)
         const baseYaw = Math.atan2(dir.x, -dir.z);
-        console.log(`[Mixamo Pitcher] dur=${clip.duration.toFixed(2)}s releaseU=${releaseU.toFixed(2)} dir=(${dir.x.toFixed(2)},${dir.z.toFixed(2)}) yaw=${(baseYaw*180/Math.PI).toFixed(0)}deg`);
-        return { releaseU, baseYaw, rHand, hips, startHips: hPos[0] };
+        return { releaseU, baseYaw, rHand, hips, dur: clip.duration };
       }
       function analyzeSwingClip(model, mixer, action, clip) {
         const hips = findBone(model, /hips$/i);
         const rHand = findBone(model, /righthand$/i);
+        const lSh = findBone(model, /leftshoulder$/i) || findBone(model, /leftarm$/i);
+        const rSh = findBone(model, /rightshoulder$/i) || findBone(model, /rightarm$/i);
         if (!hips || !rHand || !clip) return { startU: 0, contactU: 0.45, endU: 1, baseYaw: Math.PI * 0.5 };
-        const N = 60, rPos = [], spds = [];
-        const tmp = new THREE.Vector3();
+        const N = 80, rPos = [], spds = [];
+        const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
         action.paused = false;
+        let lShStart = null, rShStart = null;
         for (let i = 0; i <= N; i++) {
           action.time = (i / N) * clip.duration;
           mixer.update(0);
           model.updateMatrixWorld(true);
           rHand.getWorldPosition(tmp); rPos.push(tmp.clone());
           spds.push(i > 0 ? rPos[i].distanceTo(rPos[i - 1]) : 0);
+          if (i === 4 && lSh && rSh) {
+            lSh.getWorldPosition(tmp); lShStart = tmp.clone();
+            rSh.getWorldPosition(tmp2); rShStart = tmp2.clone();
+          }
         }
         action.time = 0; mixer.update(0); action.paused = true;
         let peakI = Math.floor(N * 0.45), peakSpd = 0;
-        for (let i = Math.floor(N * 0.15); i <= Math.floor(N * 0.85); i++) {
+        for (let i = Math.floor(N * 0.12); i <= Math.floor(N * 0.85); i++) {
           if (spds[i] > peakSpd) { peakSpd = spds[i]; peakI = i; }
         }
-        // Trim idle standing time before swing load begins
-        let startI = Math.max(0, peakI - 12);
+        let startI = Math.max(0, peakI - 14);
         for (let i = 0; i < peakI; i++) {
-          if (spds[i] > peakSpd * 0.12) { startI = Math.max(0, i - 3); break; }
+          if (spds[i] > peakSpd * 0.14) { startI = Math.max(0, i - 3); break; }
         }
-        const endI = Math.min(N, peakI + 18);
-        // Align peak swing velocity vector toward pitcher/CF (+Z): yaw = atan2(-vx, vz)
-        const vel = new THREE.Vector3().subVectors(rPos[Math.min(N, peakI + 2)], rPos[Math.max(0, peakI - 2)]);
-        vel.y = 0;
-        const baseYaw = vel.lengthSq() > 0.0001 ? Math.atan2(-vel.x, vel.z) : 0;
-        console.log(`[Mixamo Batter] dur=${clip.duration.toFixed(2)}s startU=${(startI/N).toFixed(2)} contactU=${(peakI/N).toFixed(2)} endU=${(endI/N).toFixed(2)} vel=(${vel.x.toFixed(2)},${vel.z.toFixed(2)}) yaw=${(baseYaw*180/Math.PI).toFixed(0)}deg`);
+        const endI = Math.min(N, peakI + 20);
+        // Align right-handed batter so LEFT shoulder points straight at PITCHER (+Z)!
+        // Vector (LeftShoulder - RightShoulder) -> (0, +1): yaw = atan2(-dx, dz)
+        let baseYaw = Math.PI * 0.5;
+        if (lShStart && rShStart) {
+          const sDir = new THREE.Vector3().subVectors(lShStart, rShStart).setY(0);
+          if (sDir.lengthSq() > 0.001) {
+            sDir.normalize();
+            baseYaw = Math.atan2(-sDir.x, sDir.z);
+          }
+        }
         return { startU: startI / N, contactU: peakI / N, endU: endI / N, baseYaw, rHand };
       }
       function setupCharacterMixer(key, model, animations, actionWords, idleWords) {
@@ -899,10 +915,16 @@
     }
   }
 
-  // Returns live world position of pitcher's throwing hand in ENGINE coords (x inverted back!)
+  // Snaps pitcher mixer to releaseU and returns live world position of throwing hand in ENGINE coords
   RT.getPitcherReleasePos = function () {
     const mx = RT.mixers && RT.mixers.pitcher;
     if (!RT.pitcherGLB || !mx || !mx.meta || !mx.meta.rHand || !RT.THREE) return null;
+    if (mx.actAction && mx.actClip) {
+      mx.actAction.paused = false;
+      mx.actAction.time = E.clamp(mx.meta.releaseU || 0.55, 0, 1) * mx.actClip.duration;
+      mx.mixer.update(0);
+      mx.actAction.paused = true;
+    }
     RT.pitcherGLB.updateMatrixWorld(true);
     const v = new RT.THREE.Vector3();
     mx.meta.rHand.getWorldPosition(v);

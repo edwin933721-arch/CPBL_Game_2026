@@ -64,6 +64,9 @@
   let lastMsg = null;
   let drumsOn = false;
   let muted = false;
+  let todIdx = 0;
+  const TOD_MODES = ['day', 'dusk', 'night'];
+  const TOD_ICONS = ['☀️', '🌅', '🌙'];
   let lastTime = 0;
 
   // keyboard movement for PCI
@@ -813,6 +816,10 @@
       toggleDrums();
       return;
     }
+    if (e.code === 'KeyT') {
+      cycleTimeOfDay();
+      return;
+    }
     if (e.code === 'Escape') {
       if (!$('bullpen').classList.contains('hidden')) showScreen('pause');
       else if (state !== 'menu' && state !== 'final') togglePause();
@@ -860,6 +867,15 @@
     keys[e.code] = false;
   });
 
+  function cycleTimeOfDay() {
+    todIdx = (todIdx + 1) % TOD_MODES.length;
+    const mode = TOD_MODES[todIdx];
+    const btn = $('todBtn');
+    if (btn) btn.textContent = TOD_ICONS[todIdx];
+    if (RT && RT.setTimeOfDay && RT.ready) RT.setTimeOfDay(mode);
+    S.click();
+  }
+
   function toggleDrums() {
     S.init();
     drumsOn = !drumsOn;
@@ -883,6 +899,7 @@
     btn.addEventListener('click', () => { S.init(); S.click(); I.toggle(); });
   });
   $('startBtn').addEventListener('click', startNewGame);
+  if ($('todBtn')) $('todBtn').addEventListener('click', () => { S.init(); cycleTimeOfDay(); });
   $('drumBtn').addEventListener('click', toggleDrums);
   $('muteBtn').addEventListener('click', () => {
     S.init();

@@ -186,10 +186,38 @@
     ctx.fillText(radarKmh ? `RADAR ${radarKmh} KM/H` : `${game.half === 0 ? 'TOP' : 'BOT'} ${game.inning} · ${game.balls}-${game.strikes} · ${game.outs} OUT`, cw / 2, ch - 23);
   }
 
+  // Procedural bumpMap (turf micro-grain + clay grit) for rich PBR sunlight sheen!
+  function makeFieldBumpCanvas() {
+    const S = 512;
+    const c = document.createElement('canvas'); c.width = S; c.height = S;
+    const g = c.getContext('2d');
+    g.fillStyle = '#808080'; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 18000; i++) {
+      const v = (Math.random() * 140 + 60) | 0;
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.fillRect(Math.random() * S, Math.random() * S, 2, 2);
+    }
+    return c;
+  }
+
+  // JetSim-style Hash-without-Sine FBM Volumetric Cloud Sky Dome with live Day / Dusk / Night!
   function makeSkyDome(THREE) {
+    const uniforms = {
+      uTime: { value: 0 },
+      uZenith: { value: new THREE.Color(0x134e9c) },
+      uMid: { value: new THREE.Color(0x3a82c9) },
+      uHoriz: { value: new THREE.Color(0xbfd8f0) },
+      uSunDir: { value: new THREE.Vector3(-0.42, 0.56, 0.71).normalize() },
+      uSunCol: { value: new THREE.Color(0xfff4d6) },
+      uCloudLit: { value: new THREE.Color(0xffffff) },
+      uCloudShd: { value: new THREE.Color(0x7e95b5) },
+      uCloudAmt: { value: 0.44 },
+      uStars: { value: 0.0 },
+    };
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
+      uniforms,
       vertexShader: `
         varying vec3 vDir;
         void main() {
@@ -198,29 +226,125 @@
         }
       `,
       fragmentShader: `
+        precision mediump float;
         varying vec3 vDir;
-        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        void main() {
-          float h = clamp(vDir.y, 0.0, 1.0);
-          vec3 zenith = vec3(0.015, 0.03, 0.10);
-          vec3 mid    = vec3(0.07, 0.13, 0.30);
-          vec3 horiz  = vec3(0.36, 0.19, 0.22);
-          vec3 glow   = vec3(0.85, 0.42, 0.22);
-          vec3 col = mix(horiz, mid, smoothstep(0.0, 0.24, h));
-          col = mix(col, zenith, smoothstep(0.18, 0.7, h));
-          float sunAlign = max(0.0, dot(normalize(vec3(vDir.x, 0.0, vDir.z)), normalize(vec3(0.35, 0.0, 0.93))));
-          col += glow * pow(sunAlign, 4.0) * (1.0 - smoothstep(0.0, 0.32, h)) * 0.55;
-          if (h > 0.16) {
-            vec2 suv = floor(vDir.xz / max(0.08, h) * 90.0);
-            col += vec3(0.85, 0.9, 1.0) * step(0.9965, hash(suv)) * smoothstep(0.16, 0.45, h) * 0.75;
+        uniform float uTime;
+        uniform vec3 uZenith, uMid, uHoriz, uSunDir, uSunCol, uCloudLit, uCloudShd;
+        uniform float uCloudAmt, uStars;
+
+        // Dave Hoskins "Hash without Sine"
+        float hash12(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x),
+            mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+        float fbm(vec2 p) {
+          float s = 0.0, a = 0.52;
+          mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+          for (int i = 0; i < 5; i++) {
+            s += a * vnoise(p);
+            p = rot * p * 2.07 + vec2(11.3, 4.7);
+            a *= 0.48;
           }
-          float c = sin(vDir.x * 11.0 + vDir.z * 5.0) * cos(vDir.z * 9.0 - vDir.x * 3.0);
-          col = mix(col, vec3(0.5, 0.36, 0.42), smoothstep(0.35, 0.85, c) * smoothstep(0.04, 0.18, h) * (1.0 - smoothstep(0.28, 0.65, h)) * 0.28);
+          return s;
+        }
+        void main() {
+          vec3 d = normalize(vDir);
+          float h = clamp(d.y, 0.0, 1.0);
+          vec3 col = mix(uHoriz, uMid, smoothstep(0.0, 0.28, h));
+          col = mix(col, uZenith, smoothstep(0.22, 0.82, h));
+
+          // Sun halo & disc
+          float sunDot = max(0.0, dot(d, normalize(uSunDir)));
+          col += uSunCol * pow(sunDot, 10.0) * 0.38;
+          col += uSunCol * smoothstep(0.9985, 0.9996, sunDot) * 1.4;
+
+          // Multi-layered volumetric-style cumulus clouds!
+          if (d.y > 0.035) {
+            vec2 p = d.xz / (d.y + 0.14) * 1.85 + vec2(uTime * 0.012, uTime * 0.004);
+            float n1 = fbm(p);
+            float n2 = fbm(p + normalize(uSunDir.xz) * 0.18);
+            float cov = smoothstep(0.95 - uCloudAmt, 1.24 - uCloudAmt, n1);
+            float lit = clamp((n1 - n2) * 3.8 + 0.58 + pow(sunDot, 3.0) * 0.35, 0.0, 1.0);
+            vec3 cCol = mix(uCloudShd, uCloudLit, lit);
+            // Warm silver-lining near sun
+            cCol += uSunCol * pow(sunDot, 6.0) * 0.32;
+            float fade = smoothstep(0.035, 0.19, d.y);
+            col = mix(col, cCol, cov * fade * 0.92);
+          }
+
+          // Night stars
+          if (uStars > 0.01 && h > 0.14) {
+            vec2 suv = floor(d.xz / max(0.08, h) * 95.0);
+            col += vec3(0.85, 0.92, 1.0) * step(0.9965, hash12(suv)) * smoothstep(0.14, 0.45, h) * uStars;
+          }
           gl_FragColor = vec4(col, 1.0);
         }
       `,
     });
-    return new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 20), mat);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1350, 36, 22), mat);
+    mesh.userData.uniforms = uniforms;
+    return mesh;
+  }
+
+  // Distant Taiwan mountain range + Taipei city skyline with Taipei 101!
+  function buildHorizonScenery(THREE) {
+    const grp = new THREE.Group();
+    // Layered mountain ridge ring wrapping behind CF / LF / RF
+    const mPos = [], mIdx = [];
+    const seg = 96;
+    for (let i = 0; i <= seg; i++) {
+      const u = i / seg;
+      const a = (-115 + u * 230) * DEG;
+      const dist = 760 + Math.sin(u * 23.0) * 45;
+      // Layered mountain ridge ring visible above the open-air bleachers!
+      const peak = 55 + Math.abs(Math.sin(u * 14.2 + 0.8)) * 95 + Math.abs(Math.sin(u * 31.7)) * 38;
+      const x = tx(dist * Math.sin(a)), z = dist * Math.cos(a);
+      mPos.push(x, -10, z, x, peak, z);
+    }
+    for (let i = 0; i < seg; i++) { const o = i * 2; mIdx.push(o, o + 1, o + 3, o, o + 3, o + 2); }
+    const mGeo = new THREE.BufferGeometry();
+    mGeo.setAttribute('position', new THREE.Float32BufferAttribute(mPos, 3));
+    mGeo.setIndex(mIdx); mGeo.computeVertexNormals();
+    const mMat = new THREE.MeshStandardMaterial({ color: 0x3b5878, roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide });
+    grp.add(new THREE.Mesh(mGeo, mMat));
+
+    // Taipei skyline silhouettes + iconic Taipei 101 peeking over right-center field!
+    const bMat = new THREE.MeshStandardMaterial({ color: 0x2f3b4d, roughness: 0.82, metalness: 0.15 });
+    for (let i = 0; i < 24; i++) {
+      const ang = (-48 + i * 4.2 + (i % 3) * 0.7) * DEG;
+      const d = 610 + (i % 4) * 28;
+      const w = 18 + (i % 3) * 8;
+      const h = 55 + ((i * 37) % 68);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), bMat);
+      b.position.set(tx(d * Math.sin(ang)), h / 2, d * Math.cos(ang));
+      grp.add(b);
+    }
+    // Iconic stepped Taipei 101 tower peeking over left-center field (away from batter/pitch panel!)
+    const t101 = new THREE.Group();
+    const tAng = -16 * DEG, tDist = 665;
+    t101.position.set(tx(tDist * Math.sin(tAng)), 0, tDist * Math.cos(tAng));
+    const tMat = new THREE.MeshStandardMaterial({ color: 0x4b6a7c, roughness: 0.4, metalness: 0.35 });
+    for (let s = 0; s < 8; s++) {
+      const segM = new THREE.Mesh(new THREE.CylinderGeometry(11 - s * 0.35, 9 - s * 0.3, 18, 4), tMat);
+      segM.position.y = 32 + s * 17; segM.rotation.y = Math.PI / 4;
+      t101.add(segM);
+    }
+    const base = new THREE.Mesh(new THREE.BoxGeometry(26, 26, 26), tMat); base.position.y = 13; t101.add(base);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2.2, 42, 8), tMat); spire.position.y = 182; t101.add(spire);
+    grp.add(t101);
+
+    grp.userData = { mMat, bMat, tMat };
+    return grp;
   }
 
   function makeRibbonGeo(THREE, a0, a1, r0fn, r1fn, y0, y1, steps, repU) {
@@ -338,41 +462,117 @@
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.78;
+      renderer.toneMappingExposure = 0.96;
       RT.renderer = renderer;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x060b18);
-      scene.fog = new THREE.FogExp2(0x0a1020, 0.00055);
+      scene.background = new THREE.Color(0x9bc4eb);
+      scene.fog = new THREE.FogExp2(0xc4dcf2, 0.00048);
       RT.scene = scene;
 
-      scene.add(makeSkyDome(THREE));
+      RT.skyDome = makeSkyDome(THREE);
+      scene.add(RT.skyDome);
+
+      RT.horizon = buildHorizonScenery(THREE);
+      scene.add(RT.horizon);
 
       const fov = (2 * Math.atan(H / (2 * 1500)) * 180) / Math.PI;
       const camera = new THREE.PerspectiveCamera(fov, W / H, 1.0, 1800);
       RT.camera = camera;
 
-      // Rich night-game stadium lighting (no washout!)
-      scene.add(new THREE.HemisphereLight(0x4b68b2, 0x152616, 0.36));
+      // Dynamic Time-of-Day lighting rig (defaults to crisp SUNNY DAY like JetSim!)
+      const hemi = new THREE.HemisphereLight(0xaad2ff, 0x2e5826, 0.58);
+      scene.add(hemi);
 
-      const key = new THREE.DirectionalLight(0xffeede, 1.05);
-      key.position.set(-140, 210, 90);
+      const key = new THREE.DirectionalLight(0xfff4df, 1.65);
+      key.position.set(-165, 225, 110);
       key.castShadow = true;
       key.shadow.mapSize.set(2048, 2048);
-      key.shadow.camera.near = 20; key.shadow.camera.far = 650;
-      const sc = 110;
+      key.shadow.camera.near = 20; key.shadow.camera.far = 680;
+      const sc = 115;
       key.shadow.camera.left = -sc; key.shadow.camera.right = sc;
       key.shadow.camera.top = sc; key.shadow.camera.bottom = -sc;
-      key.shadow.bias = -0.0005;
+      key.shadow.bias = -0.00045;
       scene.add(key);
 
-      const fill1 = new THREE.DirectionalLight(0xffeed6, 0.45);
-      fill1.position.set(160, 180, 90);
+      const fill1 = new THREE.DirectionalLight(0xd9ecff, 0.42);
+      fill1.position.set(160, 160, 90);
       scene.add(fill1);
 
-      const rim = new THREE.DirectionalLight(0x9bc0ff, 0.55);
-      rim.position.set(0, 95, 290);
+      const rim = new THREE.DirectionalLight(0xffffff, 0.48);
+      rim.position.set(0, 105, 290);
       scene.add(rim);
+
+      RT.lights = { hemi, key, fill1, rim };
+      RT.beams = [];
+
+      // PMREMGenerator creates real sky-driven environment reflections (IBL) on helmets, gloves & metal!
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+      let envRT = null;
+      const TOD_PRESETS = {
+        day: {
+          exp: 0.92, fog: 0xc2daf0, fogD: 0.00042,
+          zen: 0x0f4c9c, mid: 0x3b84cc, hor: 0xc0daf2, sunDir: [-0.42, 0.58, 0.70], sunCol: 0xfff5d8,
+          cLit: 0xffffff, cShd: 0x7b93b5, cAmt: 0.46, stars: 0.0,
+          hemiSky: 0x99ccff, hemiGnd: 0x2d5824, hemiI: 0.52,
+          keyCol: 0xfff5df, keyI: 1.45, keyPos: [-165, 225, 110],
+          fillCol: 0xd5eaff, fillI: 0.35, rimCol: 0xffffff, rimI: 0.38,
+          mtn: 0x4b7094, city: 0x566980, wallEm: 0x1a1a1a, crowdEm: 0x0c0c0e, beamOp: 0.0,
+        },
+        dusk: {
+          exp: 0.88, fog: 0x6b4b52, fogD: 0.0005,
+          zen: 0x13224a, mid: 0x4f446b, hor: 0xd98052, sunDir: [0.35, 0.14, 0.92], sunCol: 0xffa860,
+          cLit: 0xffd09b, cShd: 0x48405c, cAmt: 0.5, stars: 0.25,
+          hemiSky: 0x9e7ea0, hemiGnd: 0x24341e, hemiI: 0.44,
+          keyCol: 0xffbd7a, keyI: 1.35, keyPos: [140, 88, 220],
+          fillCol: 0x809ad4, fillI: 0.38, rimCol: 0xffc088, rimI: 0.65,
+          mtn: 0x3b3d59, city: 0x333447, wallEm: 0x404040, crowdEm: 0x1c1c20, beamOp: 0.025,
+        },
+        night: {
+          exp: 0.78, fog: 0x0a1020, fogD: 0.00055,
+          zen: 0x04091a, mid: 0x0e1d44, hor: 0x2e2238, sunDir: [0.35, 0.08, 0.93], sunCol: 0xff9d6c,
+          cLit: 0x4e526e, cShd: 0x1c2033, cAmt: 0.42, stars: 0.9,
+          hemiSky: 0x4b68b2, hemiGnd: 0x152616, hemiI: 0.36,
+          keyCol: 0xffeede, keyI: 1.05, keyPos: [-140, 210, 90],
+          fillCol: 0xffeed6, fillI: 0.45, rimCol: 0x9bc0ff, rimI: 0.55,
+          mtn: 0x182236, city: 0x141a26, wallEm: 0x6e6e6e, crowdEm: 0x282828, beamOp: 0.05,
+        },
+      };
+      RT.tod = 'day';
+      RT.setTimeOfDay = function (mode) {
+        const P = TOD_PRESETS[mode] || TOD_PRESETS.day;
+        RT.tod = mode;
+        renderer.toneMappingExposure = P.exp;
+        scene.background.setHex(P.fog);
+        scene.fog.color.setHex(P.fog);
+        scene.fog.density = P.fogD;
+        const u = RT.skyDome.userData.uniforms;
+        u.uZenith.value.setHex(P.zen); u.uMid.value.setHex(P.mid); u.uHoriz.value.setHex(P.hor);
+        u.uSunDir.value.set(...P.sunDir).normalize(); u.uSunCol.value.setHex(P.sunCol);
+        u.uCloudLit.value.setHex(P.cLit); u.uCloudShd.value.setHex(P.cShd);
+        u.uCloudAmt.value = P.cAmt; u.uStars.value = P.stars;
+        hemi.color.setHex(P.hemiSky); hemi.groundColor.setHex(P.hemiGnd); hemi.intensity = P.hemiI;
+        key.color.setHex(P.keyCol); key.intensity = P.keyI; key.position.set(...P.keyPos);
+        fill1.color.setHex(P.fillCol); fill1.intensity = P.fillI;
+        rim.color.setHex(P.rimCol); rim.intensity = P.rimI;
+        if (RT.horizon) {
+          RT.horizon.userData.mMat.color.setHex(P.mtn);
+          RT.horizon.userData.bMat.color.setHex(P.city);
+          RT.horizon.userData.tMat.color.setHex(P.city).lerp(new THREE.Color(0x608899), 0.35);
+        }
+        if (RT.wallMat) RT.wallMat.emissive.setHex(P.wallEm);
+        if (RT.crowdMat) RT.crowdMat.emissive.setHex(P.crowdEm);
+        if (RT.beams) RT.beams.forEach(b => { b.material.opacity = P.beamOp; b.visible = P.beamOp > 0.001; });
+        // Bake live IBL reflection map from the sky dome!
+        const envScene = new THREE.Scene();
+        const envSky = RT.skyDome.clone();
+        envSky.material = RT.skyDome.material;
+        envScene.add(envSky);
+        if (envRT) envRT.dispose();
+        envRT = pmrem.fromScene(envScene, 0.02);
+        scene.environment = envRT.texture;
+      };
 
       const stadiumGroup = new THREE.Group();
       RT.stadiumGroup = stadiumGroup;
@@ -385,9 +585,12 @@
       const tRibbon = new THREE.CanvasTexture(makeRibbonCanvas()); tRibbon.encoding = THREE.sRGBEncoding; tRibbon.wrapS = THREE.RepeatWrapping;
       const tBall = new THREE.CanvasTexture(makeBaseballCanvas()); tBall.encoding = THREE.sRGBEncoding;
 
+      const tFieldBump = new THREE.CanvasTexture(makeFieldBumpCanvas());
+      tFieldBump.wrapS = tFieldBump.wrapT = THREE.RepeatWrapping;
+      tFieldBump.repeat.set(8, 5);
       const fieldMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(860, 490),
-        new THREE.MeshStandardMaterial({ map: tField, roughness: 0.94, metalness: 0.0 })
+        new THREE.MeshStandardMaterial({ map: tField, bumpMap: tFieldBump, bumpScale: 0.32, roughness: 0.9, metalness: 0.0 })
       );
       fieldMesh.rotation.x = -Math.PI / 2;
       fieldMesh.position.set(0, 0, 185);
@@ -413,27 +616,18 @@
 
       const fDist = a => E.fenceDist(Math.min(45, Math.abs(a)));
       // Backlit outfield ad wall so sponsor panels stay crisp & vibrant!
-      const wallM = new THREE.Mesh(
-        makeRibbonGeo(THREE, -46, 46, fDist, fDist, 0, E.FENCE_H, 48, 2),
-        new THREE.MeshStandardMaterial({ map: tWall, emissiveMap: tWall, emissive: new THREE.Color(0x6e6e6e), roughness: 0.65, side: THREE.DoubleSide })
-      );
+      const wallMat = new THREE.MeshStandardMaterial({ map: tWall, emissiveMap: tWall, emissive: new THREE.Color(0x1a1a1a), roughness: 0.65, side: THREE.DoubleSide });
+      RT.wallMat = wallMat;
+      const wallM = new THREE.Mesh(makeRibbonGeo(THREE, -46, 46, fDist, fDist, 0, E.FENCE_H, 48, 2), wallMat);
       wallM.receiveShadow = true; stadiumGroup.add(wallM);
 
+      const crowdMat = new THREE.MeshStandardMaterial({ map: tCrowd, emissiveMap: tCrowd, emissive: new THREE.Color(0x0c0c0e), roughness: 0.92, side: THREE.DoubleSide });
+      RT.crowdMat = crowdMat;
+      // Open-air classic CPBL outfield bleachers (low profile so blue sky, volumetric clouds, Taiwan mountains & Taipei 101 shine!)
+      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -95, 95, a => fDist(a) + 8, a => fDist(a) + 46, 10, 28, 64, 5), crowdMat));
       stadiumGroup.add(new THREE.Mesh(
-        makeRibbonGeo(THREE, -95, 95, a => fDist(a) + 8, a => fDist(a) + 56, 10, 46, 64, 5),
-        new THREE.MeshStandardMaterial({ map: tCrowd, emissiveMap: tCrowd, emissive: new THREE.Color(0x282828), roughness: 0.92, side: THREE.DoubleSide })
-      ));
-      stadiumGroup.add(new THREE.Mesh(
-        makeRibbonGeo(THREE, -95, 95, a => fDist(a) + 56, a => fDist(a) + 59, 46, 54, 64, 4),
+        makeRibbonGeo(THREE, -95, 95, a => fDist(a) + 46, a => fDist(a) + 48, 28, 33, 64, 4),
         new THREE.MeshBasicMaterial({ map: tRibbon, side: THREE.DoubleSide })
-      ));
-      stadiumGroup.add(new THREE.Mesh(
-        makeRibbonGeo(THREE, -95, 95, a => fDist(a) + 59, a => fDist(a) + 114, 54, 98, 64, 5),
-        new THREE.MeshStandardMaterial({ map: tCrowd, emissiveMap: tCrowd, emissive: new THREE.Color(0x1f1f24), roughness: 0.92, side: THREE.DoubleSide })
-      ));
-      stadiumGroup.add(new THREE.Mesh(
-        makeRibbonGeo(THREE, -95, 95, a => fDist(a) + 114, a => fDist(a) + 124, 98, 114, 64, 1),
-        new THREE.MeshStandardMaterial({ color: 0x0b1120, roughness: 0.78, side: THREE.DoubleSide })
       ));
 
       [-45, 45].forEach(ang => {
@@ -443,10 +637,10 @@
       });
       [[-34, 470], [-14, 495], [14, 495], [34, 470]].forEach(([ang, d]) => {
         const lx = tx(d * Math.sin(ang * DEG)), lz = d * Math.cos(ang * DEG);
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.8, 82, 10), new THREE.MeshStandardMaterial({ color: 0x262f40, metalness: 0.6, roughness: 0.4 }));
-        pole.position.set(lx, 128, lz); stadiumGroup.add(pole);
-        const bank = new THREE.Mesh(new THREE.BoxGeometry(36, 15, 3), new THREE.MeshBasicMaterial({ color: 0xfff8dc }));
-        bank.position.set(lx, 168, lz); bank.lookAt(0, 0, 60); stadiumGroup.add(bank);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.4, 120, 10), new THREE.MeshStandardMaterial({ color: 0x2a3344, metalness: 0.6, roughness: 0.4 }));
+        pole.position.set(lx, 60, lz); stadiumGroup.add(pole);
+        const bank = new THREE.Mesh(new THREE.BoxGeometry(34, 14, 3), new THREE.MeshBasicMaterial({ color: 0xfff8dc }));
+        bank.position.set(lx, 118, lz); bank.lookAt(0, 0, 60); stadiumGroup.add(bank);
         // Volumetric floodlight cone shining onto the field (additive blending)
         const beamMat = new THREE.MeshBasicMaterial({
           color: 0xfff3d0,
@@ -461,6 +655,7 @@
         beam.lookAt(0, 0, 60);
         beam.rotateX(-Math.PI / 2);
         stadiumGroup.add(beam);
+        RT.beams.push(beam);
       });
 
       // 3D Dugouts cleanly OUTSIDE 1B & 3B foul lines (parallel to foul lines: rot = -side * 45deg in Three.js!)
@@ -480,10 +675,16 @@
       RT.jumboCtx = jcv.getContext('2d');
       RT.jumboTex = new THREE.CanvasTexture(jcv); RT.jumboTex.encoding = THREE.sRGBEncoding;
       RT.jumboKey = '';
-      const jFrame = new THREE.Mesh(new THREE.BoxGeometry(138, 54, 6), new THREE.MeshStandardMaterial({ color: 0x090e1a, metalness: 0.5, roughness: 0.5 }));
-      jFrame.position.set(0, 50, 412); stadiumGroup.add(jFrame);
-      const jScreen = new THREE.Mesh(new THREE.PlaneGeometry(132, 48), new THREE.MeshBasicMaterial({ map: RT.jumboTex, side: THREE.DoubleSide }));
-      jScreen.position.set(0, 50, 408.6); jScreen.rotation.y = Math.PI; stadiumGroup.add(jScreen);
+      // Sleek compact CF Jumbotron so the sky, clouds & Taiwan mountains frame center field!
+      const jFrame = new THREE.Mesh(new THREE.BoxGeometry(108, 38, 5), new THREE.MeshStandardMaterial({ color: 0x090e1a, metalness: 0.5, roughness: 0.5 }));
+      jFrame.position.set(0, 36, 418); stadiumGroup.add(jFrame);
+      const jScreen = new THREE.Mesh(new THREE.PlaneGeometry(102, 32), new THREE.MeshBasicMaterial({ map: RT.jumboTex, side: THREE.DoubleSide }));
+      jScreen.position.set(0, 36, 415.2); jScreen.rotation.y = Math.PI; stadiumGroup.add(jScreen);
+      // Steel support legs for jumbotron
+      [-42, 42].forEach(lx => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(4, 24, 4), new THREE.MeshStandardMaterial({ color: 0x1c2330, metalness: 0.5, roughness: 0.5 }));
+        leg.position.set(lx, 12, 419); stadiumGroup.add(leg);
+      });
 
       // Catcher's mitt
       const mittMat = new THREE.MeshStandardMaterial({ roughness: 0.52 });
@@ -897,6 +1098,7 @@
         }).catch(() => {});
       }
 
+      RT.setTimeOfDay('day');
       RT.available = true;
       RT.ready = true;
       return true;
@@ -937,6 +1139,7 @@
     RT.camera.fov = (2 * Math.atan(H / (2 * 1500)) * 180) / Math.PI;
     RT.camera.updateProjectionMatrix();
     const swayT = performance.now() * 0.001;
+    if (RT.skyDome && RT.skyDome.userData.uniforms) RT.skyDome.userData.uniforms.uTime.value = swayT;
     const swayX = Math.sin(swayT * 0.6) * 0.06;
     const swayY = Math.cos(swayT * 0.45) * 0.04;
     RT.camera.position.set(swayX + (sh ? (Math.random() - 0.5) * sh * 0.02 : 0), 4.35 + swayY + (sh ? (Math.random() - 0.5) * sh * 0.02 : 0), -16);

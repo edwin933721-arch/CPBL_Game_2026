@@ -551,6 +551,154 @@
         return model;
       }
       RT._tint = tintCharacter;
+      const jerseyTexCache = {};
+      function getJerseyTex(team, isBack) {
+        const key = `${team.id}_${isBack ? 'b' : 'f'}`;
+        if (jerseyTexCache[key]) return jerseyTexCache[key];
+        const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+        const g = c.getContext('2d');
+        g.clearRect(0, 0, 256, 256);
+        // Transparent background so only crisp CPBL logo, piping & number float smoothly on Mixamo chest!
+        if (!isBack) {
+          g.fillStyle = team.color2; g.fillRect(122, 0, 12, 256);
+          g.fillStyle = team.text || '#fff';
+          g.font = '900 68px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 6;
+          g.strokeText(team.abbr, 128, 120);
+          g.fillText(team.abbr, 128, 120);
+        } else {
+          g.fillStyle = team.text || '#fff';
+          g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 6;
+          g.font = '900 112px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          const num = team.id === 'brothers' ? '46' : team.id === 'lions' ? '24' : team.id === 'monkeys' ? '39' : team.id === 'guardians' ? '18' : team.id === 'dragons' ? '4' : '9';
+          g.strokeText(num, 128, 148); g.fillText(num, 128, 148);
+          g.font = '800 36px sans-serif';
+          g.strokeText(team.abbr, 128, 66); g.fillText(team.abbr, 128, 66);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        jerseyTexCache[key] = tex;
+        return tex;
+      }
+
+      // Attach sculpted 3D face + cap/helmet + jersey vest + pants/belt + glove directly to Mixamo bones!
+      function attachBaseballGear(model, role) {
+        model.updateMatrixWorld(true);
+        const gearRefs = { capMats: [], jerseyShellMat: null, jerseyFrontMat: null, jerseyBackMat: null };
+        const scaleInv = bone => {
+          const v = new THREE.Vector3(); bone.getWorldScale(v);
+          return v.y > 0.001 ? 1 / v.y : 1;
+        };
+        const mSkin = new THREE.MeshStandardMaterial({ roughness: 0.58 });
+        setHexLin(mSkin.color, '#c98e68');
+        const mDark = new THREE.MeshStandardMaterial({ color: 0x161212, roughness: 0.5 });
+        const mCap = new THREE.MeshStandardMaterial({ roughness: role === 'batter' ? 0.22 : 0.45, metalness: role === 'batter' ? 0.16 : 0.05 });
+        setHexLin(mCap.color, '#182032');
+        gearRefs.capMats.push(mCap);
+
+        // 1. FACE + EYES + BROWS + NOSE + CAP / HELMET on Head bone
+        const headBone = findBone(model, /head$/i);
+        if (headBone) {
+          const inv = scaleInv(headBone);
+          const hg = new THREE.Group();
+          hg.userData.noTint = true;
+          const mkS = (r, mat, x, y, z, sx, sy, sz) => {
+            const m = new THREE.Mesh(new THREE.SphereGeometry(r * inv, 14, 12), mat);
+            m.position.set(x * inv, y * inv, z * inv);
+            if (sx) m.scale.set(sx, sy, sz);
+            m.userData.noTint = true; m.castShadow = true;
+            hg.add(m); return m;
+          };
+          // smooth skin face covering the mannequin head front
+          mkS(0.41, mSkin, 0, 0.32, 0.04, 0.94, 1.06, 0.98);
+          // nose bridge
+          mkS(0.08, mSkin, 0, 0.28, 0.42, 0.8, 1.1, 1.1);
+          // eyes & eyebrows (Mixamo head faces +Z)
+          mkS(0.05, mDark, -0.14, 0.38, 0.39, 1, 0.9, 0.7);
+          mkS(0.05, mDark,  0.14, 0.38, 0.39, 1, 0.9, 0.7);
+          [-0.14, 0.14].forEach(ex => {
+            const brow = new THREE.Mesh(new THREE.BoxGeometry(0.14 * inv, 0.03 * inv, 0.04 * inv), mDark);
+            brow.position.set(ex * inv, 0.46 * inv, 0.4 * inv); brow.userData.noTint = true; hg.add(brow);
+          });
+          // ears
+          mkS(0.09, mSkin, -0.39, 0.32, 0.0, 0.6, 1.0, 0.8);
+          mkS(0.09, mSkin,  0.39, 0.32, 0.0, 0.6, 1.0, 0.8);
+
+          // Baseball cap (pitcher) or glossy earflap batting helmet (batter)
+          const crown = mkS(0.44, mCap, 0, 0.48, -0.02, 1.0, 0.82, 1.04);
+          crown.castShadow = true;
+          const brim = new THREE.Mesh(new THREE.BoxGeometry(0.56 * inv, 0.06 * inv, 0.44 * inv), mCap);
+          brim.position.set(0, 0.50 * inv, 0.44 * inv); brim.rotation.x = 0.08;
+          brim.userData.noTint = true; hg.add(brim);
+          if (role === 'batter') {
+            // Earflap facing pitcher (right side for RHB)
+            mkS(0.18, mCap, -0.37, 0.31, 0.08, 0.55, 1.05, 1.0);
+          }
+          headBone.add(hg);
+        }
+
+        // 2. JERSEY FRONT/BACK LOGO & NUMBER snugly over the REAL Mixamo athletic torso (no stiff barrel!)
+        const chestBone = findBone(model, /spine2$/i) || findBone(model, /spine1$/i) || findBone(model, /spine$/i);
+        if (chestBone) {
+          const inv = scaleInv(chestBone);
+          const mFront = new THREE.MeshStandardMaterial({ roughness: 0.68, metalness: 0.02, transparent: true });
+          const mBack = new THREE.MeshStandardMaterial({ roughness: 0.68, metalness: 0.02, transparent: true });
+          gearRefs.jerseyFrontMat = mFront;
+          gearRefs.jerseyBackMat = mBack;
+
+          // Slightly curved sleek plates hug the sculpted Mixamo chest & back cleanly
+          const frontPanel = new THREE.Mesh(new THREE.CylinderGeometry(0.46 * inv, 0.40 * inv, 1.0 * inv, 12, 1, true, -0.75, 1.5), mFront);
+          frontPanel.position.set(0, 0.24 * inv, 0.04 * inv);
+          frontPanel.userData.noTint = true; chestBone.add(frontPanel);
+
+          const backPanel = new THREE.Mesh(new THREE.CylinderGeometry(0.46 * inv, 0.40 * inv, 1.0 * inv, 12, 1, true, Math.PI - 0.75, 1.5), mBack);
+          backPanel.position.set(0, 0.24 * inv, -0.04 * inv);
+          backPanel.userData.noTint = true; chestBone.add(backPanel);
+        }
+
+        // 3. SLEEK FITTED BELT on Hips
+        const hipsBone = findBone(model, /hips$/i);
+        if (hipsBone) {
+          const inv = scaleInv(hipsBone);
+          const mBelt = new THREE.MeshStandardMaterial({ color: 0x161619, roughness: 0.45 });
+          const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.46 * inv, 0.45 * inv, 0.12 * inv, 16), mBelt);
+          belt.scale.set(1.04, 1, 0.76);
+          belt.position.set(0, 0.06 * inv, 0);
+          belt.userData.noTint = true; hipsBone.add(belt);
+        }
+
+        // 4. LEATHER GLOVE on LeftHand (for pitcher)
+        if (role === 'pitcher') {
+          const lHand = findBone(model, /lefthand$/i);
+          if (lHand) {
+            const inv = scaleInv(lHand);
+            const mGlove = new THREE.MeshStandardMaterial({ roughness: 0.52 });
+            setHexLin(mGlove.color, '#5c2f12');
+            const glove = new THREE.Mesh(new THREE.SphereGeometry(0.32 * inv, 12, 10), mGlove);
+            glove.scale.set(0.95, 1.15, 0.75);
+            glove.position.set(0, 0.16 * inv, 0.08 * inv);
+            glove.userData.noTint = true; glove.castShadow = true;
+            lHand.add(glove);
+          }
+        }
+        return gearRefs;
+      }
+
+      RT._updateGear = function (wrapper, team) {
+        if (!wrapper || !wrapper.userData.gear) return;
+        const gr = wrapper.userData.gear;
+        gr.capMats.forEach(m => setHexLin(m.color, team.color2));
+        if (gr.jerseyShellMat) setHexLin(gr.jerseyShellMat.color, team.color);
+        if (gr.jerseyFrontMat) {
+          const tf = getJerseyTex(team, false);
+          if (gr.jerseyFrontMat.map !== tf) { gr.jerseyFrontMat.map = tf; gr.jerseyFrontMat.needsUpdate = true; }
+        }
+        if (gr.jerseyBackMat) {
+          const tb = getJerseyTex(team, true);
+          if (gr.jerseyBackMat.map !== tb) { gr.jerseyBackMat.map = tb; gr.jerseyBackMat.needsUpdate = true; }
+        }
+      };
+
       function tintCharacter(model, colorHex, color2Hex) {
         if (!model) return;
         const c1 = new THREE.Color(); setHexLin(c1, colorHex);
@@ -562,13 +710,10 @@
             const mats = Array.isArray(o.material) ? o.material : [o.material];
             mats.forEach(m => {
               if (!m.map && m.color) {
-                if (isJoint && c2) {
-                  m.color.copy(c2);
-                } else {
-                  m.color.copy(c1);
-                }
-                if (m.roughness !== undefined) m.roughness = isJoint ? 0.45 : 0.62;
-                if (m.metalness !== undefined) m.metalness = 0.08;
+                // Keep mannequin base clean jersey color / dark trim undershirt
+                m.color.copy(isJoint && c2 ? c2 : c1);
+                if (m.roughness !== undefined) m.roughness = isJoint ? 0.5 : 0.65;
+                if (m.metalness !== undefined) m.metalness = 0.05;
               }
             });
           }
@@ -722,12 +867,14 @@
             loadModelAuto(man.pitcher, (model, anims) => {
               RT.pitcher.visible = false;
               RT.pitcherGLB = setupCharacterMixer('pitcher', model, anims, ['pitch', 'windup', 'throw', 'mixamo'], ['idle', 'ready']);
+              RT.pitcherGLB.userData.gear = attachBaseballGear(model, 'pitcher');
             });
           }
           if (man.batter) {
             loadModelAuto(man.batter, (model, anims) => {
               RT.batter.visible = false;
               RT.batterGLB = setupCharacterMixer('batter', model, anims, ['swing', 'hit', 'bat', 'strike', 'mixamo'], ['idle', 'ready']);
+              RT.batterGLB.userData.gear = attachBaseballGear(model, 'batter');
               attachBatToHand(model);
             });
           }
@@ -784,6 +931,7 @@
       pObj.visible = true;
       if (RT.pitcherGLB && RT.mixers.pitcher && RT.mixers.pitcher.actAction) {
         if (RT._tint) RT._tint(RT.pitcherGLB, g.fld.color, g.fld.color2);
+        if (RT._updateGear) RT._updateGear(RT.pitcherGLB, g.fld);
         const mx = RT.mixers.pitcher;
         const relU = (mx.meta && mx.meta.releaseU) ? mx.meta.releaseU : 0.55;
         // Map game pitcherPhase 0..0.85 -> Mixamo 0..releaseU, and 0.85..1.0 -> releaseU..1.0!
@@ -825,6 +973,7 @@
       bObj.position.set(tx(sx * 3.05), 0, 0.65);
       if (RT.batterGLB && RT.mixers.batter && RT.mixers.batter.actAction) {
         if (RT._tint) RT._tint(RT.batterGLB, g.bat.color, g.bat.color2);
+        if (RT._updateGear) RT._updateGear(RT.batterGLB, g.bat);
         const mx = RT.mixers.batter;
         const m = mx.meta || { startU: 0, endU: 1 };
         // Inner model is already rotated to align peak swing toward +Z; outer wrapper mirrors R/L cleanly!

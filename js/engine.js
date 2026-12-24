@@ -8,6 +8,16 @@
   const G = 32.17, MPH = 1.4667, DEG = Math.PI / 180;
   let rng = Math.random;
   E.setRng = f => { rng = f; };
+  E.mulberry32 = function (a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+  E.seedRng = seed => { E.setRng(E.mulberry32(seed >>> 0)); };
+  E.resetRng = () => { E.setRng(Math.random); };
   const rand = () => rng();
   const gauss = () => { let u = 0, v = 0; while (!u) u = rand(); while (!v) v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -182,7 +192,7 @@
       return change;
     }
     managePitching() {
-      const t = this.fld, p = t.pitcher, user = this.opt.userSide === t.side;
+      const t = this.fld, p = t.pitcher, user = this.opt.mp || this.opt.userSide === t.side;
       const lead = t.runs - this.bat.runs;
       let need = false, closer = false;
       if (user) need = p.energy <= 0.5;

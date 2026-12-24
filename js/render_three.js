@@ -1487,11 +1487,19 @@
               stadiumGroup.visible = false; scene.add(model);
             });
           }
+          const loaderEl = typeof document !== 'undefined' ? document.getElementById('modelLoader') : null;
+          let pendingModels = (man.pitcher ? 1 : 0) + (man.batter ? 1 : 0);
+          const modelDone = () => {
+            pendingModels = Math.max(0, pendingModels - 1);
+            if (loaderEl && pendingModels === 0) loaderEl.classList.add('hidden');
+          };
+          if (loaderEl && pendingModels > 0) loaderEl.classList.remove('hidden');
           if (man.pitcher) {
             loadModelAuto(man.pitcher, (model, anims) => {
               RT.pitcher.visible = false;
               RT.pitcherGLB = setupCharacterMixer('pitcher', model, anims, ['pitch', 'windup', 'throw', 'mixamo'], ['idle', 'ready']);
               RT.pitcherGLB.userData.gear = attachBaseballGear(model, 'pitcher');
+              modelDone();
             });
           }
           if (man.batter) {
@@ -1500,6 +1508,7 @@
               RT.batterGLB = setupCharacterMixer('batter', model, anims, ['swing', 'hit', 'bat', 'strike', 'mixamo'], ['idle', 'ready']);
               RT.batterGLB.userData.gear = attachBaseballGear(model, 'batter');
               attachBatToHand(model);
+              modelDone();
             });
           }
           // Optional extra Mixamo mocap clips for fielders (zero 404 when omitted)

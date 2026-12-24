@@ -9,6 +9,7 @@
   const RT = window.RendererThree;
   const S = window.Sound;
   const I = window.I18N;
+  const MP = window.MP;
 
   const $ = id => document.getElementById(id);
   const cv3d = $('cv3d');
@@ -86,6 +87,16 @@
   let pciStyle = 'bat'; // 'bat' | 'frame'
   let hitStop = 0;
 
+  // Plan A PeerJS Multiplayer state
+  let mpWaitSwing = false;
+  let mpPendingPitch = null;
+  let mpPendingSwing = null;
+  let mpAwaySPIdx = 0;
+  let mpHomeSPIdx = 0;
+  let mpInningsVal = 9;
+  let mpToastTimer = null;
+  const randSeed = () => (Math.floor(Math.random() * 4294967295) >>> 0);
+
   // keyboard movement for PCI
   const keys = {};
 
@@ -133,7 +144,7 @@
   function updateBatActionsUI() {
     const bar = $('batActions');
     if (!bar) return;
-    const show = game && game.isUserBatting() && ['bat_wait', 'windup', 'flight'].includes(state);
+    const show = game && game.isUserBatting() && ['bat_wait', 'mp_wait_pitch', 'windup', 'flight'].includes(state);
     bar.classList.toggle('hidden', !show);
     if (!show) return;
     const pwrBtn = $('pwrToggleBtn');
@@ -178,7 +189,7 @@
 
   // ------------------------------------------------------------------ screen helpers
   function showScreen(id) {
-    ['title', 'setup', 'howto', 'pause', 'bullpen', 'lineupModal', 'final'].forEach(s => {
+    ['title', 'setup', 'howto', 'pause', 'bullpen', 'lineupModal', 'mpModal', 'final'].forEach(s => {
       $(s).classList.toggle('hidden', s !== id);
     });
   }
@@ -348,20 +359,281 @@
   }
 
   function openTitle() {
+    if (MP && MP.active) MP.disconnect();
+    mode = 'play';
+    E.resetRng();
     state = 'menu';
     pausedFrom = null;
+    mpWaitSwing = false;
+    mpPendingPitch = null;
+    mpPendingSwing = null;
     S.setAmbience(false);
     S.stopDrums();
     drumsOn = false;
     $('drumBtn').classList.add('off');
+    if ($('mpBadge')) $('mpBadge').classList.add('hidden');
+    if ($('mpChatBar')) $('mpChatBar').classList.add('hidden');
     showHud(false);
     showScreen('title');
     renderTeamStrip();
   }
 
+  // ------------------------------------------------------------------ Multiplayer Lobby & Sync
+  function showMpToast(txt, dur) {
+    const el = $('mpToast');
+    if (!el) return;
+    el.textContent = txt;
+    el.classList.remove('hidden');
+    clearTimeout(mpToastTimer);
+    mpToastTimer = setTimeout(() => el.classList.add('hidden'), dur || 1800);
+  }
+
+  function openMpModal(prefillCode) {
+    mode = 'mp';
+    state = 'menu';
+    S.setAmbience(false);
+    showHud(false);
+    $('mpConnectView').classList.remove('hidden');
+    $('mpLobbyView').classList.add('hidden');
+    $('mpHostBox').classList.add('hidden');
+    $('mpStatusMsg').textContent = '';
+    if (prefillCode) $('mpCodeInput').value = prefillCode;
+    showScreen('mpModal');
+  }
+
+  function renderMpLobby() {
+    if (!MP || !MP.active) return;
+    const isHost = MP.role === 'host';
+    $('mpConnectView').classList.add('hidden');
+    $('mpLobbyView').classList.remove('hidden');
+    $('mpConnBadge').textContent = I.t('mpConnected', MP.role);
+    $('mpLobbyCode').textContent = MP.roomCode || '';
+    $('mpAwayRole').textContent = I.t('mpRoleGuest') + (!isHost ? I.t('mpRoleYou') : '');
+    $('mpHomeRole').textContent = I.t('mpRoleHost') + (isHost ? I.t('mpRoleYou') : '');
+
+    const fillGrid = (id, sel, other, canEdit, onPick) => {
+      const el = $(id);
+      el.classList.toggle('locked-col', !canEdit);
+      el.innerHTML = TEAMS.map((t, i) =>
+        `<div class="tcard ${i === sel ? 'sel' : ''}" data-i="${i}" style="background:${t.color};color:${t.text}">
+          <div class="tn">${I.tShort(t)}</div><div class="te">${I.tSub(t)}</div>
+        </div>`
+      ).join('');
+      if (canEdit) {
+        el.querySelectorAll('.tcard').forEach(card => {
+          card.addEventListener('click', () => {
+            const i = +card.dataset.i;
+            if (i === other) return;
+            S.click();
+            onPick(i);
+            renderMpLobby();
+            sendMpLobby();
+          });
+        });
+      }
+    };
+    fillGrid('mpAwayGrid', awayIdx, homeIdx, !isHost, i => { awayIdx = i; mpAwaySPIdx = 0; });
+    fillGrid('mpHomeGrid', homeIdx, awayIdx, isHost, i => { homeIdx = i; mpHomeSPIdx = 0; });
+
+    fillSP('mpAwaySP', TEAMS[awayIdx]);
+    $('mpAwaySP').selectedIndex = Math.min(mpAwaySPIdx, TEAMS[awayIdx].sp.length - 1);
+    $('mpAwaySP').disabled = isHost;
+    fillSP('mpHomeSP', TEAMS[homeIdx]);
+    $('mpHomeSP').selectedIndex = Math.min(mpHomeSPIdx, TEAMS[homeIdx].sp.length - 1);
+    $('mpHomeSP').disabled = !isHost;
+
+    $('mpInnings').value = String(mpInningsVal);
+    $('mpInnings').disabled = !isHost;
+    $('mpAwayLineupBtn').disabled = isHost;
+    $('mpHomeLineupBtn').disabled = !isHost;
+    $('mpAwayLineupBtn').classList.toggle('customized', !!customRosters[TEAMS[awayIdx].id]);
+    $('mpHomeLineupBtn').classList.toggle('customized', !!customRosters[TEAMS[homeIdx].id]);
+    $('mpAwayLineupBtn').textContent = I.t(customRosters[TEAMS[awayIdx].id] ? 'editLineupCustom' : 'editLineup');
+    $('mpHomeLineupBtn').textContent = I.t(customRosters[TEAMS[homeIdx].id] ? 'editLineupCustom' : 'editLineup');
+
+    $('mpStartBtn').classList.toggle('hidden', !isHost);
+    $('mpLobbyWait').textContent = isHost ? '' : I.t('mpWaitHostStart');
+  }
+
+  function sendMpLobby() {
+    if (!MP || !MP.connected) return;
+    if (MP.role === 'host') {
+      MP.send({ t: 'lobby', side: 'host', teamIdx: homeIdx, spIdx: mpHomeSPIdx, innings: mpInningsVal, draft: customRosters[TEAMS[homeIdx].id] || null });
+    } else {
+      MP.send({ t: 'lobby', side: 'guest', teamIdx: awayIdx, spIdx: mpAwaySPIdx, draft: customRosters[TEAMS[awayIdx].id] || null });
+    }
+  }
+
+  function startMpGame(cfg) {
+    mode = 'mp';
+    awayIdx = cfg.awayIdx;
+    homeIdx = cfg.homeIdx;
+    mpAwaySPIdx = cfg.awaySP || 0;
+    mpHomeSPIdx = cfg.homeSP || 0;
+    mpInningsVal = cfg.innings || 9;
+    userSide = MP.role === 'host' ? 1 : 0;
+    mpWaitSwing = false;
+    mpPendingPitch = null;
+    mpPendingSwing = null;
+    stealArmed = false;
+    powerMode = false;
+    hitStop = 0;
+
+    const awayDef = TEAMS[awayIdx], homeDef = TEAMS[homeIdx];
+    const awayDraft = cfg.awayDraft || customRosters[awayDef.id] || null;
+    const homeDraft = cfg.homeDraft || customRosters[homeDef.id] || null;
+    game = new E.Game(awayDef, homeDef, {
+      innings: mpInningsVal, userSide, difficulty: 'veteran', mp: true,
+      awaySP: mpAwaySPIdx, homeSP: mpHomeSPIdx,
+      awayLineup: awayDraft ? awayDraft.lineup.map(r => r.slice()) : null,
+      awayBench: awayDraft ? awayDraft.bench.map(r => r.slice()) : null,
+      homeLineup: homeDraft ? homeDraft.lineup.map(r => r.slice()) : null,
+      homeBench: homeDraft ? homeDraft.bench.map(r => r.slice()) : null,
+    });
+    pausedFrom = null;
+    pitchMarks = [];
+    lastEv = null;
+    lastPitchCall = null;
+    activePlay = null;
+    lastBanner = null;
+    lastMsg = null;
+    showScreen(null);
+    showHud(true);
+    S.setAmbience(true);
+    if ($('mpBadge')) {
+      $('mpBadge').textContent = `🟢 ${MP.roomCode} · ${MP.role === 'host' ? I.t('mpRoleHost') : I.t('mpRoleGuest')}`;
+      $('mpBadge').classList.remove('hidden');
+    }
+    if ($('mpChatBar')) $('mpChatBar').classList.remove('hidden');
+    updateHud();
+    if (drumsOn) S.startDrums();
+    beginHalf();
+  }
+
+  function applyRemoteSub(msg) {
+    if (!game) return;
+    const t = game.teams[msg.side];
+    if (!t) return;
+    if (msg.kind === 'hitter') {
+      const res = game.subHitter(msg.side, msg.lineupIdx, msg.benchIdx);
+      if (res) {
+        updateHud();
+        showBanner(I.t('subBanner', res.pos, I.pName(res.out), I.pName(res.in)), I.pSub(res.in) || '', 1.4, () => {
+          if (state === 'banner') preparePitch();
+        });
+      }
+    } else if (msg.kind === 'pinchrun') {
+      const res = game.pinchRun(msg.side, msg.baseIdx, msg.benchIdx);
+      if (res) {
+        updateHud();
+        showBanner(I.t('pinchRunBanner', res.base, I.pName(res.out), I.pName(res.in)), I.pSub(res.in) || '', 1.4, () => {
+          if (state === 'banner') preparePitch();
+        });
+      }
+    } else if (msg.kind === 'pitcher') {
+      const np = t.bullpen.concat(t.rotation).find(x => x.name === msg.pitcherName);
+      if (np) {
+        game.subPitcher(msg.side, np);
+        updateHud();
+        showBanner(I.t('pitchChange', I.pName(np)), I.pSub(np) || I.tName(t), 1.4, () => {
+          if (state === 'banner') preparePitch();
+        });
+      }
+    }
+  }
+
+  function consumePendingPitch(msg) {
+    if (!game || !game.isUserBatting()) return;
+    mpPendingPitch = null;
+    E.seedRng(msg.pitchSeed);
+    curPitch = game.makePitch(msg.type, msg.target, msg.quality, 0.9);
+    mittPos = { x: E.clamp(msg.target.x, -1.1, 1.1), y: E.clamp(msg.target.y, 1.2, 3.8) };
+    flightScale = 1.55;
+    setHint(I.t('batHint'));
+    startWindup();
+  }
+
+  function consumePendingSwing(msg) {
+    if (!game || !game.isUserPitching() || !curPitch) return;
+    mpPendingSwing = null;
+    mpWaitSwing = false;
+    stealArmed = !!msg.steal;
+    E.seedRng(msg.resolveSeed);
+    const contact = msg.swung ? game.userContact(curPitch, msg.pci, msg.tn, msg.type) : null;
+    if (msg.swung) swingAnim = 0;
+    finishPitch(contact, msg.swung, msg.tn);
+  }
+
+  function handleMpEvent(ev) {
+    if (ev.type === 'hosting') {
+      $('mpHostBox').classList.remove('hidden');
+      $('mpRoomCodeDisp').textContent = ev.code;
+      $('mpStatusMsg').textContent = I.t('mpHosting', ev.code, ev.transport);
+    } else if (ev.type === 'connecting') {
+      $('mpStatusMsg').textContent = I.t('mpConnecting', ev.code);
+    } else if (ev.type === 'connected') {
+      S.lock();
+      renderMpLobby();
+      sendMpLobby();
+    } else if (ev.type === 'error') {
+      $('mpStatusMsg').textContent = ev.error === 'INVALID_CODE' ? I.t('mpInvalidCode') :
+        (ev.error === 'ROOM_NOT_FOUND' ? I.t('mpNotFound') : ev.error);
+    } else if (ev.type === 'disconnected') {
+      showMpToast(I.t('mpOpponentLeft'), 3200);
+      if (state === 'menu') {
+        $('mpStatusMsg').textContent = I.t('mpOpponentLeft');
+        $('mpConnectView').classList.remove('hidden');
+        $('mpLobbyView').classList.add('hidden');
+      } else {
+        setTimeout(() => openTitle(), 2200);
+      }
+    } else if (ev.type === 'msg' && ev.data) {
+      const m = ev.data;
+      if (m.t === 'lobby') {
+        if (m.side === 'host') {
+          homeIdx = m.teamIdx; mpHomeSPIdx = m.spIdx || 0;
+          if (m.innings) mpInningsVal = m.innings;
+          if (m.draft) customRosters[TEAMS[homeIdx].id] = m.draft;
+        } else {
+          awayIdx = m.teamIdx; mpAwaySPIdx = m.spIdx || 0;
+          if (m.draft) customRosters[TEAMS[awayIdx].id] = m.draft;
+        }
+        renderMpLobby();
+      } else if (m.t === 'start') {
+        startMpGame(m.cfg);
+      } else if (m.t === 'rematch') {
+        state = 'menu';
+        showHud(false);
+        showScreen('mpModal');
+        renderMpLobby();
+      } else if (m.t === 'emoji') {
+        showMpToast(m.emoji, 1800);
+      } else if (m.t === 'sub') {
+        applyRemoteSub(m);
+      } else if (m.t === 'pitch') {
+        if (state === 'mp_wait_pitch') {
+          consumePendingPitch(m);
+        } else {
+          mpPendingPitch = m;
+          if (state === 'banner' || state === 'result' || state === 'field') skipCurrent();
+        }
+      } else if (m.t === 'swing') {
+        if (state === 'flight' && mpWaitSwing) {
+          consumePendingSwing(m);
+        } else {
+          mpPendingSwing = m;
+        }
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ game flow
   function startNewGame() {
+    E.resetRng();
     S.init(); S.click();
+    if (mode === 'mp') mode = 'play';
+    if ($('mpBadge')) $('mpBadge').classList.add('hidden');
+    if ($('mpChatBar')) $('mpChatBar').classList.add('hidden');
     const awaySP = +$('awaySP').value || 0;
     const homeSP = +$('homeSP').value || 0;
     const innings = +$('optInnings').value || 9;
@@ -460,19 +732,26 @@
       curTarget = { x: 0, y: 2.5 };
       mittPos = { ...curTarget };
       state = 'pitch_aim';
+      mpWaitSwing = false;
       renderPitchPanel();
       $('pitchPanel').classList.remove('hidden');
       $('meter').classList.add('hidden');
       setHint(I.t('pitchLockHint'));
     } else if (game.isUserBatting()) {
       hidePitchUI();
-      const cpu = game.cpuChoosePitch();
-      mittPos = { x: E.clamp(cpu.target.x, -1.1, 1.1), y: E.clamp(cpu.target.y, 1.2, 3.8) };
-      curPitch = game.makePitch(cpu.type, cpu.target, cpu.quality, cpu.power);
-      flightScale = E.DIFF[game.opt.difficulty].time;
-      state = 'bat_wait';
-      timer = 0.75 + Math.random() * 0.45;
-      setHint(I.t('batHint'));
+      if (mode === 'mp') {
+        state = 'mp_wait_pitch';
+        setHint(I.t('mpWaitPitch'));
+        if (mpPendingPitch) consumePendingPitch(mpPendingPitch);
+      } else {
+        const cpu = game.cpuChoosePitch();
+        mittPos = { x: E.clamp(cpu.target.x, -1.1, 1.1), y: E.clamp(cpu.target.y, 1.2, 3.8) };
+        curPitch = game.makePitch(cpu.type, cpu.target, cpu.quality, cpu.power);
+        flightScale = E.DIFF[game.opt.difficulty].time;
+        state = 'bat_wait';
+        timer = 0.75 + Math.random() * 0.45;
+        setHint(I.t('batHint'));
+      }
     } else {
       // watch mode
       hidePitchUI();
@@ -494,8 +773,18 @@
     ballPos = null;
     ballTrail = [];
     if (game.isUserPitching()) {
-      curPitch = game.makePitch(curPitchType, curTarget, meterQuality, 0.9);
-      flightScale = 1.05;
+      if (mode === 'mp') {
+        const pitchSeed = randSeed();
+        E.seedRng(pitchSeed);
+        curPitch = game.makePitch(curPitchType, curTarget, meterQuality, 0.9);
+        flightScale = 1.55;
+        mpWaitSwing = false;
+        mpPendingSwing = null;
+        MP.send({ t: 'pitch', type: curPitchType, target: { ...curTarget }, quality: meterQuality, pitchSeed });
+      } else {
+        curPitch = game.makePitch(curPitchType, curTarget, meterQuality, 0.9);
+        flightScale = 1.05;
+      }
       setHint('');
     }
     game.registerPitch();
@@ -558,6 +847,15 @@
     S.whoosh(effType === 'power');
     const win = E.DIFF[game.opt.difficulty].win;
     const tn = (flightU - 1.0) / (0.20 * win);
+    if (mode === 'mp') {
+      const resolveSeed = randSeed();
+      E.seedRng(resolveSeed);
+      const contact = game.userContact(curPitch, pci, tn, effType);
+      MP.send({ t: 'swing', swung: true, type: effType, pci: { ...pci }, tn, steal: stealArmed, resolveSeed });
+      swingPendingResult = { contact, swung: true, tn };
+      if (flightU >= 0.88) finishPitch(contact, true, tn);
+      return;
+    }
     const contact = game.userContact(curPitch, pci, tn, effType);
     swingPendingResult = { contact, swung: true, tn };
     // If very close to plate, resolve immediately for crisp feedback
@@ -958,6 +1256,7 @@
           const li = inGameSelLineup != null ? inGameSelLineup : curIdx;
           const res = game.subHitter(uSide, li, bi);
           if (!res) return;
+          if (mode === 'mp' && MP.connected) MP.send({ t: 'sub', kind: 'hitter', side: uSide, lineupIdx: li, benchIdx: bi });
           S.click();
           const isPH = game.bat === t && li === curIdx;
           pausedFrom = null;
@@ -995,6 +1294,7 @@
             const bi = +row.dataset.pr;
             const res = game.pinchRun(uSide, inGameSelBase, bi);
             if (!res) return;
+            if (mode === 'mp' && MP.connected) MP.send({ t: 'sub', kind: 'pinchrun', side: uSide, baseIdx: inGameSelBase, benchIdx: bi });
             S.click();
             pausedFrom = null;
             updateHud();
@@ -1032,6 +1332,7 @@
         row.addEventListener('click', () => {
           const np = avail[+row.dataset.idx];
           game.subPitcher(uSide, np);
+          if (mode === 'mp' && MP.connected) MP.send({ t: 'sub', kind: 'pitcher', side: uSide, pitcherName: np.name });
           S.click();
           updateHud();
           showScreen(null);
@@ -1099,7 +1400,7 @@
     if (state === 'pitch_aim' && game && game.isUserPitching()) {
       curTarget = plateCoordsFromCanvas(c.x, c.y, 0.9, 0.9);
       mittPos = { ...curTarget };
-    } else if (game && game.isUserBatting() && ['bat_wait', 'windup', 'flight'].includes(state)) {
+    } else if (game && game.isUserBatting() && ['bat_wait', 'mp_wait_pitch', 'windup', 'flight'].includes(state)) {
       pci = plateCoordsFromCanvas(c.x, c.y, 0.55, 0.55);
     }
   });
@@ -1245,6 +1546,7 @@
       const go = btn.dataset.go;
       if (go === 'title') openTitle();
       else if (go === 'play') { mode = 'play'; openSetup(); }
+      else if (go === 'mp') { openMpModal(); }
       else if (go === 'watch') { mode = 'watch'; openSetup(); }
       else if (go === 'howto') { S.setAmbience(false); showScreen('howto'); }
     });
@@ -1261,7 +1563,45 @@
   $('startBtn').addEventListener('click', startNewGame);
   if ($('awayLineupBtn')) $('awayLineupBtn').addEventListener('click', () => { S.init(); S.click(); openLineupEditor(awayIdx); });
   if ($('homeLineupBtn')) $('homeLineupBtn').addEventListener('click', () => { S.init(); S.click(); openLineupEditor(homeIdx); });
-  if ($('lineupDoneBtn')) $('lineupDoneBtn').addEventListener('click', () => { S.click(); showScreen('setup'); renderSetupGrids(); });
+  if ($('lineupDoneBtn')) $('lineupDoneBtn').addEventListener('click', () => {
+    S.click();
+    if (mode === 'mp') { showScreen('mpModal'); renderMpLobby(); sendMpLobby(); }
+    else { showScreen('setup'); renderSetupGrids(); }
+  });
+  if ($('mpHostBtn')) $('mpHostBtn').addEventListener('click', () => { S.init(); S.click(); MP.hostRoom(handleMpEvent); });
+  if ($('mpJoinBtn')) $('mpJoinBtn').addEventListener('click', () => { S.init(); S.click(); MP.joinRoom($('mpCodeInput').value, handleMpEvent); });
+  if ($('mpCopyBtn')) $('mpCopyBtn').addEventListener('click', () => {
+    const url = MP.inviteUrl(MP.roomCode);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(() => {});
+    $('mpCopyBtn').textContent = I.t('mpCopied');
+    setTimeout(() => { $('mpCopyBtn').textContent = I.t('mpCopyInvite'); }, 1800);
+  });
+  if ($('mpBackBtn')) $('mpBackBtn').addEventListener('click', () => { S.click(); openTitle(); });
+  if ($('mpLeaveBtn')) $('mpLeaveBtn').addEventListener('click', () => { S.click(); openTitle(); });
+  if ($('mpAwaySP')) $('mpAwaySP').addEventListener('change', () => { mpAwaySPIdx = +$('mpAwaySP').value || 0; sendMpLobby(); });
+  if ($('mpHomeSP')) $('mpHomeSP').addEventListener('change', () => { mpHomeSPIdx = +$('mpHomeSP').value || 0; sendMpLobby(); });
+  if ($('mpInnings')) $('mpInnings').addEventListener('change', () => { mpInningsVal = +$('mpInnings').value || 9; sendMpLobby(); });
+  if ($('mpAwayLineupBtn')) $('mpAwayLineupBtn').addEventListener('click', () => { S.click(); openLineupEditor(awayIdx); });
+  if ($('mpHomeLineupBtn')) $('mpHomeLineupBtn').addEventListener('click', () => { S.click(); openLineupEditor(homeIdx); });
+  if ($('mpStartBtn')) $('mpStartBtn').addEventListener('click', () => {
+    if (!MP.connected || MP.role !== 'host') return;
+    S.init(); S.click();
+    const cfg = {
+      awayIdx, homeIdx, awaySP: mpAwaySPIdx, homeSP: mpHomeSPIdx, innings: mpInningsVal,
+      awayDraft: customRosters[TEAMS[awayIdx].id] || null,
+      homeDraft: customRosters[TEAMS[homeIdx].id] || null,
+    };
+    MP.send({ t: 'start', cfg });
+    startMpGame(cfg);
+  });
+  document.querySelectorAll('.cbtn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      S.click();
+      const em = btn.dataset.emoji;
+      showMpToast(em, 1500);
+      if (mode === 'mp' && MP.connected) MP.send({ t: 'emoji', emoji: em });
+    });
+  });
   if ($('lineupResetBtn')) $('lineupResetBtn').addEventListener('click', () => {
     if (editingTeamIdx != null) delete customRosters[TEAMS[editingTeamIdx].id];
     S.click(); renderLineupModal();
@@ -1288,7 +1628,12 @@
   $('bullpenBack').addEventListener('click', () => { S.click(); showScreen('pause'); });
   $('simBtn').addEventListener('click', () => { S.click(); simToEndGame(); });
   $('quitBtn').addEventListener('click', () => { S.click(); openTitle(); });
-  $('againBtn').addEventListener('click', startNewGame);
+  $('againBtn').addEventListener('click', () => {
+    if (mode === 'mp' && MP.connected) {
+      MP.send({ t: 'rematch' });
+      state = 'menu'; showHud(false); showScreen('mpModal'); renderMpLobby();
+    } else startNewGame();
+  });
 
   // refresh dynamic UI when language changes
   I.onChange(() => {
@@ -1307,6 +1652,8 @@
       if (state === 'final') setHint('');
       else if (state === 'pitch_aim') setHint(I.t('pitchLockHint'));
       else if (state === 'pitch_meter') setHint(I.t('pitchMeterHint'));
+      else if (state === 'mp_wait_pitch') setHint(I.t('mpWaitPitch'));
+      else if (mpWaitSwing) setHint(I.t('mpWaitSwing'));
       else if (game.isUserBatting() && ['bat_wait', 'windup', 'flight'].includes(state)) setHint(I.t('batHint'));
       else if (mode === 'watch') setHint(I.t('watchHint'));
       else if (['banner', 'result', 'field'].includes(state)) setHint(I.t('skipHint'));
@@ -1323,7 +1670,7 @@
     if (hitStop > 0) { hitStop = Math.max(0, hitStop - dt); return; }
 
     // keyboard PCI movement when batting
-    if (game && game.isUserBatting() && ['bat_wait', 'windup', 'flight'].includes(state)) {
+    if (game && game.isUserBatting() && ['bat_wait', 'mp_wait_pitch', 'windup', 'flight'].includes(state)) {
       const spd = 2.6 * dt;
       if (keys.KeyA || keys.ArrowLeft) pci.x -= spd;
       if (keys.KeyD || keys.ArrowRight) pci.x += spd;
@@ -1390,6 +1737,13 @@
         finishPitch(swingPendingResult.contact, swingPendingResult.swung, swingPendingResult.tn);
         return;
       }
+      if (mode === 'mp' && !game.isUserBatting() && flightU >= 0.98 && !swingTaken) {
+        if (mpPendingSwing) { consumePendingSwing(mpPendingSwing); return; }
+        mpWaitSwing = true;
+        flightU = 0.98;
+        setHint(I.t('mpWaitSwing'));
+        return;
+      }
       if (!game.isUserBatting() && flightU >= 0.98 && !swingTaken) {
         swingTaken = true;
         const sw = game.cpuSwing(curPitch);
@@ -1403,6 +1757,11 @@
         return;
       }
       if (game.isUserBatting() && !swingTaken && flightU >= 1.24) {
+        if (mode === 'mp') {
+          const resolveSeed = randSeed();
+          E.seedRng(resolveSeed);
+          MP.send({ t: 'swing', swung: false, type: 'normal', pci: { ...pci }, tn: 0, steal: stealArmed, resolveSeed });
+        }
         finishPitch(null, false, 0);
       }
     } else if (state === 'field') {
@@ -1450,7 +1809,7 @@
     }
     const isBatting = game.isUserBatting();
     const isPitching = game.isUserPitching();
-    const showPci = isBatting && ['bat_wait', 'windup', 'flight'].includes(state);
+    const showPci = isBatting && ['bat_wait', 'mp_wait_pitch', 'windup', 'flight'].includes(state);
     const showTarget = isPitching && (state === 'pitch_aim' || state === 'pitch_meter');
     const effPower = showPci && (powerMode || shiftHeld);
     // Progressive Power Pros pitch landing prediction (readable early line, converges smoothly to true spot!)
@@ -1529,5 +1888,9 @@
   I.setLang(I.lang);
   $('drumBtn').classList.add('off');
   renderTeamStrip();
+  try {
+    const qRoom = new URLSearchParams(window.location.search).get('room');
+    if (qRoom) openMpModal(qRoom);
+  } catch (e) {}
   requestAnimationFrame(loop);
 })();

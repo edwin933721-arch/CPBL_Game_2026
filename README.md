@@ -48,6 +48,19 @@ Open `http://127.0.0.1:8765/` (or open `index.html` directly).
 
 ---
 
+## Vercel 部署（推薦，台灣連線更快）
+
+1. 將此 Repo Push 至 GitHub。
+2. 前往 [vercel.com](https://vercel.com) → **Add New Project** → 匯入 `CPBL_Game_2026`（免填建置指令，直接 **Deploy**）。
+3. 部署完成即享全球 CDN 加速、HTTPS 與 `vercel.json` 最佳化快取！
+
+## 朋友線上對戰（方案 A · PeerJS WebRTC）
+
+- 點主畫面 **`🌐 朋友線上對戰`** → 房主按「建立房間」產生 4 碼房號或一鍵複製邀請連結傳給朋友即可直接開打！
+- 採用逐球確定性鎖步同步（打者本機即時揮棒零延遲），免費免註冊，支援換投／代打／代跑與即時表情互動。
+
+---
+
 ## GitHub Pages
 
 1. Push this repo to GitHub.

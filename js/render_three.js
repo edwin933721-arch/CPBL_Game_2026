@@ -683,9 +683,9 @@
         RT.batter.rotation.x = 0.05 + breathe + Math.sin(sw * Math.PI) * 0.1;
         u.lLegPivot.rotation.set(stride * sx * 0.28, 0, 0);
         u.rLegPivot.rotation.set(-stride * sx * 0.28, 0, 0);
-        u.lArmPivot.rotation.set(-2.05 + sw * 1.35 + waggle * 0.5, 0, sx * (0.28 - sw * 0.22));
-        u.rArmPivot.rotation.set(-2.05 + sw * 1.35 + waggle * 0.5, 0, -sx * (0.25 - sw * 0.2));
-        u.batPivot.rotation.set(0.55 + sw * 1.55 + waggle, 0, sx * (0.2 - sw * 1.05));
+        u.lArmPivot.rotation.set(-1.55 + sw * 0.9 + waggle * 0.4, 0, sx * (0.28 - sw * 0.22));
+        u.rArmPivot.rotation.set(-1.65 + sw * 0.9 + waggle * 0.4, 0, -sx * (0.25 - sw * 0.2));
+        u.batPivot.rotation.set(1.25 + sw * 1.15 + waggle, 0, sx * (0.22 - sw * 1.1));
       }
       RT.mitt.visible = !!st.mitt;
       if (st.mitt) RT.mitt.position.set(tx(st.mitt.x), st.mitt.y, -1.6);

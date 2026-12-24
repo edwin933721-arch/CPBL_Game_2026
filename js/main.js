@@ -966,11 +966,12 @@
       camShake = Math.max(0, camShake - dt * 28);
     }
     if (swingAnim != null) {
-      swingAnim += dt * 4.2;
-      if (swingAnim > 1.2) swingAnim = null;
+      swingAnim += dt * 2.75;
+      if (swingAnim > 1.35) swingAnim = null;
     }
 
     if (state === 'banner' || state === 'result') {
+      if (state === 'result') pitcherPhase = Math.min(1, pitcherPhase + dt * 0.85);
       timer -= dt;
       if (timer <= 0 && nextAction) {
         const fn = nextAction;

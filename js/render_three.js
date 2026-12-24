@@ -1760,13 +1760,16 @@
       const a = pts[i - 1], b = pts[i], u = (t - a.t) / Math.max(1e-6, b.t - a.t);
       return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u };
     }
+    let pos = { x: last.x, y: 4, z: last.z };
     for (const th of anim.throws) {
-      if (t >= th.t0 && t <= th.t1) {
+      if (t < th.t0) break;
+      if (t <= th.t1) {
         const u = (t - th.t0) / (th.t1 - th.t0), d = Math.hypot(th.to.x - th.from.x, th.to.z - th.from.z);
         return { x: th.from.x + (th.to.x - th.from.x) * u, z: th.from.z + (th.to.z - th.from.z) * u, y: 5 + Math.sin(u * Math.PI) * d * 0.055 };
       }
+      pos = { x: th.to.x, y: 4.2, z: th.to.z };
     }
-    return { x: last.x, y: 4, z: last.z };
+    return pos;
   }
 
   RT.drawField = function (st) {
@@ -1849,12 +1852,17 @@
       let actionU = 0;
       let isHighBall = b.y > 4;
 
-      // Throwing motion synced directly to throw keyframes
-      const thr = anim.throws.find(th => (th.fromPos === f.pos || Math.hypot(th.from.x - k.x, th.from.z - k.z) < 9) && t >= th.t0 - 0.28 && t <= th.t0 + 0.26);
+      // Throwing & receiving (including cutoff/relay catch -> pivot -> throw!) synced to throw keyframes
+      const thr = anim.throws.find(th => (th.fromPos === f.pos || Math.hypot(th.from.x - k.x, th.from.z - k.z) < 9) && t >= th.t0 - 0.26 && t <= th.t0 + 0.24);
+      const rcv = anim.throws.find(th => th.toPos === f.pos && Math.abs(t - th.t1) < 0.22);
       if (thr) {
         mode = 'throw';
-        actionU = E.clamp((t - (thr.t0 - 0.28)) / 0.54, 0, 1);
+        actionU = E.clamp((t - (thr.t0 - 0.26)) / 0.50, 0, 1);
         yaw = Math.atan2(tx(thr.to.x) - tx(k.x), thr.to.z - k.z);
+      } else if (rcv) {
+        mode = 'catch';
+        isHighBall = true;
+        yaw = Math.atan2(tx(rcv.from.x) - tx(k.x), rcv.from.z - k.z);
       } else if (f.pos === anim.fielder && anim.catchT && Math.abs(t - anim.catchT) < 0.26) {
         mode = 'catch';
         yaw = Math.atan2(tx(b.x) - tx(k.x), b.z - k.z);

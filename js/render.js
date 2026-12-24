@@ -926,11 +926,14 @@
         ctx.fillRect(bp.x - 2.5, bp.y - 2.5, 5, 5);
       });
 
-      // Active throw dashed cyan arrow
+      // Throw legs (completed subtle trail + active bright dashed cyan + relay highlight rings!)
       anim.throws.forEach(th => {
-        if (t >= th.t0 - 0.15 && t <= th.t1 + 0.1) {
-          const p0 = mp(th.from.x, th.from.z), p1 = mp(th.to.x, th.to.z);
-          ctx.strokeStyle = '#40c4ff'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+        const p0 = mp(th.from.x, th.from.z), p1 = mp(th.to.x, th.to.z);
+        if (t > th.t1 + 0.08) {
+          ctx.strokeStyle = 'rgba(64,196,255,0.32)'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+        } else if (t >= th.t0 - 0.18) {
+          ctx.strokeStyle = '#40c4ff'; ctx.lineWidth = 2.4; ctx.setLineDash([4, 3]);
           ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
           ctx.setLineDash([]);
         }
@@ -941,9 +944,13 @@
         const k = keyAt(anim.fielders[f.pos], t);
         const p = mp(k.x, k.z);
         const active = f.pos === anim.fielder;
+        const relayActive = anim.throws.some(th => (th.fromPos === f.pos || th.toPos === f.pos) && t >= th.t0 - 0.25 && t <= th.t1 + 0.22);
         if (active) {
           ctx.strokeStyle = '#ffd740'; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.arc(p.x, p.y, 7 + Math.sin(t * 14) * 1.5, 0, Math.PI * 2); ctx.stroke();
+        } else if (relayActive) {
+          ctx.strokeStyle = '#40c4ff'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 7 + Math.sin(t * 14) * 1.2, 0, Math.PI * 2); ctx.stroke();
         }
         ctx.fillStyle = st.fldTeam.color;
         ctx.beginPath(); ctx.arc(p.x, p.y, 4.4, 0, Math.PI * 2); ctx.fill();

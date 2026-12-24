@@ -588,17 +588,23 @@
       anim.fielders[f.pos].push({ t: best.react, x: f.x, z: f.z }, { t: Math.max(best.react + 0.05, Math.min(best.need, tf)), x: pf.x, z: pf.z });
 
       // Multi-fielder choreography: EVERY fielder reacts, covers bags, cuts off, or backs up!
+      // Returns exact cutoff/relay info for deep outfield throws.
       const choreographSupport = (targetBasePos) => {
         if (f.pos !== '1B') moveF('1B', 0.25, 62.5, 63.6, 20);
         else moveF('P', 0.30, 62.5, 63.6, 21);
         if (f.pos !== '3B') moveF('3B', 0.28, -62.5, 63.6, 20);
-        const midCover = f.pos === 'SS' ? '2B' : (f.pos === '2B' ? 'SS' : (pf.x < 0 ? '2B' : 'SS'));
-        const midOther = midCover === 'SS' ? '2B' : 'SS';
-        if (f.pos !== midCover) moveF(midCover, 0.25, 0, 126.5, 22);
+        let cutoffInfo = null;
         if (isOF) {
-          // Cutoff man lines up halfway between outfielder & target base
+          // Authentic baseball relay assignment: LF/LCF -> SS relay (2B covers 2B); RF/RCF -> 2B relay (SS covers 2B)
+          const cutoffPos = pf.x <= 15 ? 'SS' : '2B';
+          const midCover = cutoffPos === 'SS' ? '2B' : 'SS';
+          moveF(midCover, 0.25, 0, 126.5, 22);
           const tb = targetBasePos || E.BASES[2];
-          if (f.pos !== midOther) moveF(midOther, 0.28, pf.x * 0.52 + tb.x * 0.48, pf.z * 0.52 + tb.z * 0.48, 22);
+          const cx = pf.x * 0.48 + tb.x * 0.52;
+          const cz = Math.max(75, pf.z * 0.48 + tb.z * 0.52);
+          moveF(cutoffPos, 0.25, cx, cz, 24);
+          const cutObj = fielders.find(x => x.pos === cutoffPos) || f;
+          cutoffInfo = { pos: cutoffPos, x: cx, z: cz, player: cutObj.player };
           // Other outfielders sprint to back up deep ball
           ['LF', 'CF', 'RF'].forEach(op => {
             if (op === f.pos) return;
@@ -609,6 +615,9 @@
             moveF(op, 0.25, ofObj.x + (dx / dd) * moveD, ofObj.z + (dz / dd) * moveD + 10, 23);
           });
         } else {
+          const midCover = f.pos === 'SS' ? '2B' : (f.pos === '2B' ? 'SS' : (pf.x < 0 ? '2B' : 'SS'));
+          const midOther = midCover === 'SS' ? '2B' : 'SS';
+          if (f.pos !== midCover) moveF(midCover, 0.25, 0, 126.5, 22);
           if (f.pos !== midOther) {
             const bx = pf.x >= 0 ? -18 : 18;
             moveF(midOther, 0.32, bx, 138, 19);
@@ -629,14 +638,29 @@
         if (f.pos !== 'C') {
           moveF('C', 0.35, isOF ? 0 : 20, isOF ? 2.5 : 18, 17);
         }
+        return cutoffInfo;
       };
 
       const pn = E.POSNUM[f.pos];
-      const addThrow = (from, to, t0, spd, fromPos, toPos) => {
+      const addThrow = (from, to, t0, spd, fromPos, toPos, extra) => {
         const d = hyp(to.x - from.x, to.z - from.z);
         const t1x = t0 + d / spd;
-        anim.throws.push({ t0, t1: t1x, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z }, fromPos: fromPos || f.pos, toPos: toPos || '' });
+        anim.throws.push(Object.assign({ t0, t1: t1x, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z }, fromPos: fromPos || f.pos, toPos: toPos || '' }, extra || {}));
         return t1x;
+      };
+      const addOFThrow = (targetBaseIdx, tStart, arm, cutoff, tgtPosLabel, relayThreshold) => {
+        const tb = E.BASES[targetBaseIdx];
+        const d = hyp(tb.x - pf.x, tb.z - pf.z);
+        const thresh = relayThreshold != null ? relayThreshold : 190;
+        if (d > thresh && cutoff) {
+          const tMid = addThrow(pf, { x: cutoff.x, z: cutoff.z }, tStart, arm, f.pos, cutoff.pos, { relay: 1 });
+          const transfer = 0.34 + (100 - (cutoff.player ? cutoff.player.fld : 70)) * 0.002;
+          const relayArm = this.armSpd({ player: cutoff.player || f.player }, false) + 6;
+          const tEnd = addThrow({ x: cutoff.x, z: cutoff.z }, tb, tMid + transfer, relayArm, cutoff.pos, tgtPosLabel, { relay: 2 });
+          return { tEnd, relayed: true, relayPos: cutoff.pos };
+        }
+        const tEnd = addThrow(pf, tb, tStart, arm, f.pos, tgtPosLabel);
+        return { tEnd, relayed: false, relayPos: null };
       };
       const nb = [...this.bases];
       const lead = this.outs === 2 ? 0.8 : 0.3;
@@ -652,7 +676,7 @@
           play.text = kind === 'PO' ? `Pop out to ${f.pos}` : kind === 'LO' ? `Line out to ${f.pos}` : `Fly out to ${f.pos}`;
           play.zh = kind === 'LO' ? '平飛球接殺' : '飛球接殺';
           play.bases = nb;
-          choreographSupport(E.BASES[0]);
+          const flyCutoff = choreographSupport(E.BASES[0]);
           runners.forEach(r => anim.runners.push({ p: r.p, keys: [{ t: 0, ...E.BASES[r.from] }] }));
           anim.runners.push({ p: bat, keys: runKeys(0, 1, 0.3, 0, t1 * 0.6).map((k, i) => i ? { ...k, x: k.x * 0.6, z: k.z * 0.6 } : k), fade: tf + 0.5 });
           const outsAfter = this.outs + 1;
@@ -660,18 +684,27 @@
             if (nb[2]) { // tag from third
               const r = nb[2];
               const tr = tf + this.baseTime(r);
-              const home = E.BASES[0];
               const thrT = tf + 0.45 + hyp(pf.x, pf.z) / this.armSpd(f, true);
               const margin = thrT - tr;
               if (margin > 0.15 || (margin > -0.3 && rand() < 0.45)) {
                 const safe = margin + gauss() * 0.2 > 0;
-                addThrow(pf, home, tf + 0.45, this.armSpd(f, true), f.pos, 'C');
+                const sfRel = addOFThrow(0, tf + 0.45, this.armSpd(f, true), flyCutoff, 'C', 205);
                 const rk = anim.runners.find(x => x.p === r);
                 rk.keys = [{ t: 0, ...E.BASES[3] }, { t: tf, ...E.BASES[3] }, { t: tr, ...E.BASES[0] }];
                 rk.slide = true;
                 nb[2] = null;
                 if (safe) { play.scored.push(r); play.ab = false; play.text += ' - sacrifice fly, run scores'; play.zh = '高飛犧牲打，跑者得分'; play.noRunsOn3 = false; }
-                else { play.outs++; rk.out = true; play.text += ' - runner out at home! Double play'; play.zh = '飛球接殺，本壘觸殺雙殺！'; }
+                else {
+                  play.outs++; rk.out = true;
+                  if (sfRel.relayed) {
+                    const chain = `${pn}-${E.POSNUM[sfRel.relayPos]}-2`;
+                    play.text += ` - runner out at home on relay (${chain})! Double play`;
+                    play.zh = `飛球接殺，轉傳本壘觸殺雙殺（${chain}）！`;
+                  } else {
+                    play.text += ' - runner out at home! Double play';
+                    play.zh = '飛球接殺，本壘觸殺雙殺！';
+                  }
+                }
               }
             }
             if (nb[1] && !nb[2] && this.outs + play.outs < 3 && hyp(pf.x - E.BASES[3].x, pf.z - E.BASES[3].z) > 230) {
@@ -793,15 +826,16 @@
       if (n < 4) nbb[n - 1] = bat; else play.scored.push(bat);
       anim.runners.push({ p: bat, keys: runKeys(0, n, 0.3, bt, t1 - 0.3), slide: n >= 2 });
       const tgtBase = throwUsed ? throwUsed.base : Math.min(n + 1, 4);
-      const tgtPos = tgtBase % 4 === 0 ? 'C' : (tgtBase === 3 ? '3B' : 'SS');
-      choreographSupport(E.BASES[tgtBase % 4]);
-      addThrow(pf, E.BASES[tgtBase % 4], tf + pickup, arm, f.pos, tgtPos);
+      const tgtPos = tgtBase % 4 === 0 ? 'C' : (tgtBase === 3 ? '3B' : (pf.x <= 15 ? '2B' : 'SS'));
+      const cutoff = choreographSupport(E.BASES[tgtBase % 4]);
+      const rel = addOFThrow(tgtBase % 4, tf + pickup, arm, cutoff, tgtPos, 190);
       play.bases = nbb;
       const kindTxt = { '1B': 'Single', '2B': 'Double', '3B': 'Triple', HR: 'Inside-the-park HOME RUN' }[play.kind];
-      play.text = `${kindTxt} to ${fieldName}` + (play.scored.length ? ` - ${play.scored.length} run${play.scored.length > 1 ? 's' : ''} score` : '') + (play.outs ? ', runner thrown out!' : '');
-      play.zh = { '1B': fieldZh + '一壘安打', '2B': fieldZh + '二壘安打', '3B': fieldZh + '三壘安打', HR: '場內全壘打！' }[play.kind];
+      const chain = rel.relayed ? `${pn}-${E.POSNUM[rel.relayPos]}-${E.POSNUM[tgtPos]}` : '';
+      play.text = `${kindTxt} to ${fieldName}` + (play.scored.length ? ` - ${play.scored.length} run${play.scored.length > 1 ? 's' : ''} score` : '') + (play.outs ? (rel.relayed ? `, runner thrown out on relay (${chain})!` : ', runner thrown out!') : '');
+      play.zh = { '1B': fieldZh + '一壘安打', '2B': fieldZh + '二壘安打', '3B': fieldZh + '三壘安打', HR: '場內全壘打！' }[play.kind] + (play.outs && rel.relayed ? `，外野轉傳觸殺（${chain}）！` : '');
       play.big = n >= 2 || play.scored.length > 0;
-      anim.dur = Math.min(Math.max(tf + 1.5, ...anim.throws.map(x => x.t1 + 0.6), ...anim.runners.map(x => x.keys[x.keys.length - 1].t + 0.4)), 9);
+      anim.dur = Math.min(Math.max(tf + 1.5, ...anim.throws.map(x => x.t1 + 0.7), ...anim.runners.map(x => x.keys[x.keys.length - 1].t + 0.4)), 12);
       return play;
     }
     errorPlay(play, anim, runners, bat, f, tf, t1, text, zh) {

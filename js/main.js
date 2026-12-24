@@ -56,6 +56,7 @@
   let flash = null;
   let camShake = 0;
   let catchSoundPlayed = false;
+  let throwsCaughtCount = 0;
   let activePlay = null;
   let fieldT = 0;
   let pitchMarks = [];
@@ -892,6 +893,7 @@
       activePlay = ev;
       fieldT = 0;
       catchSoundPlayed = false;
+      throwsCaughtCount = 0;
       state = 'field';
       timer = ev.anim.dur;
       if (ev.kind === 'HR') S.homeRun();
@@ -940,6 +942,7 @@
         activePlay = stEv;
         fieldT = 0;
         catchSoundPlayed = false;
+        throwsCaughtCount = 0;
         state = 'field';
         timer = stEv.anim.dur;
         if (stEv.safe) S.cheer(0.45, 2.0); else S.groan();
@@ -1769,6 +1772,13 @@
       if (!catchSoundPlayed && activePlay && activePlay.anim.catchT && fieldT >= activePlay.anim.catchT && activePlay.kind !== 'HR') {
         catchSoundPlayed = true;
         S.catchThud();
+      }
+      if (activePlay && activePlay.anim.throws) {
+        const doneCount = activePlay.anim.throws.filter(th => fieldT >= th.t1).length;
+        if (doneCount > throwsCaughtCount) {
+          throwsCaughtCount = doneCount;
+          S.catchThud();
+        }
       }
       timer -= dt;
       if (timer <= 0 && nextAction) {

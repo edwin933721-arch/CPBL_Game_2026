@@ -884,7 +884,95 @@
   R.drawOverlay = function (ctx, st) {
     const cam = R.catcherCam, Z = E.ZONE;
     ctx.clearRect(0, 0, W, H);
-    if (!st.game || st.mode !== 'catcher') return;
+    if (!st.game) return;
+
+    // ---------------------------------------------------------- Live 2D Power Pros Mini-Diamond Radar (Field mode)
+    if (st.mode === 'field' && st.play) {
+      const anim = st.play.anim, t = st.t;
+      const rx = 1084, ry = 66, rw = 178, rh = 178;
+      const cx = rx + rw / 2, cy = ry + rh - 20;
+      const sc = 0.36; // feet -> px
+      const mp = (x, z) => ({ x: cx + x * sc, y: cy - z * sc });
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(7, 13, 28, 0.80)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(rx, ry, rw, rh, 12) : ctx.rect(rx, ry, rw, rh);
+      ctx.fill(); ctx.stroke();
+
+      // Outfield fan
+      ctx.beginPath();
+      const homeP = mp(0, 0);
+      ctx.moveTo(homeP.x, homeP.y);
+      for (let a = -46; a <= 46; a += 2) {
+        const d = E.fenceDist(Math.min(45, Math.abs(a)));
+        const p = mp(d * Math.sin(a * Math.PI / 180), d * Math.cos(a * Math.PI / 180));
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#1f5a29'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.2; ctx.stroke();
+
+      // Infield dirt diamond
+      ctx.beginPath();
+      const b0 = mp(0, 0), b1 = mp(E.BASES[1].x, E.BASES[1].z), b2 = mp(E.BASES[2].x, E.BASES[2].z), b3 = mp(E.BASES[3].x, E.BASES[3].z);
+      ctx.moveTo(b0.x, b0.y); ctx.lineTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(b3.x, b3.y); ctx.closePath();
+      ctx.fillStyle = 'rgba(155, 96, 48, 0.72)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1; ctx.stroke();
+      [b0, b1, b2, b3].forEach(bp => {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(bp.x - 2.5, bp.y - 2.5, 5, 5);
+      });
+
+      // Active throw dashed cyan arrow
+      anim.throws.forEach(th => {
+        if (t >= th.t0 - 0.15 && t <= th.t1 + 0.1) {
+          const p0 = mp(th.from.x, th.from.z), p1 = mp(th.to.x, th.to.z);
+          ctx.strokeStyle = '#40c4ff'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      });
+
+      // All 9 live fielders
+      anim.field.forEach(f => {
+        const k = keyAt(anim.fielders[f.pos], t);
+        const p = mp(k.x, k.z);
+        const active = f.pos === anim.fielder;
+        if (active) {
+          ctx.strokeStyle = '#ffd740'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 7 + Math.sin(t * 14) * 1.5, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = st.fldTeam.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4.4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+      });
+
+      // All live runners
+      anim.runners.forEach(r => {
+        const end = r.keys[r.keys.length - 1].t;
+        if ((r.out && t > end + 0.35) || (r.fade != null && t > r.fade + 0.25)) return;
+        const k = keyAt(r.keys, t);
+        const p = mp(k.x, k.z);
+        ctx.fillStyle = '#ffd740';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#111'; ctx.lineWidth = 1.2; ctx.stroke();
+      });
+
+      // Live ball dot with halo
+      const bl = ballAt(anim, t);
+      const bp = mp(bl.x, bl.z);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.arc(bp.x, bp.y, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = st.play.kind === 'HR' ? '#ffd740' : '#ffffff';
+      ctx.beginPath(); ctx.arc(bp.x, bp.y, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    if (st.mode !== 'catcher') return;
 
     // previous pitch markers
     if (st.marks) st.marks.forEach((m, i) => {
@@ -910,23 +998,89 @@
       }
     }
 
-    // double-oval PCI reticle
+    // Power Pros shrinking pitch landing prediction ring (球落點預測圓環)
+    if (st.landingRing) {
+      const lr = st.landingRing;
+      const p = cam.proj(lr.x, lr.y, 0);
+      if (p) {
+        const sweet = lr.u >= 0.86 && lr.u <= 1.08;
+        const ringCol = sweet ? '#ffd740' : (lr.color || '#ffffff');
+        const rInner = 15;
+        const rOuter = rInner + Math.max(0, 1 - lr.u) * 46;
+        ctx.save();
+        ctx.globalAlpha = E.clamp(lr.alpha, 0, 1);
+        ctx.fillStyle = sweet ? 'rgba(255,215,64,0.22)' : 'rgba(255,255,255,0.12)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = sweet ? 3 : 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2); ctx.stroke();
+        // Shrinking timing ring
+        ctx.strokeStyle = ringCol; ctx.lineWidth = sweet ? 3.5 : 2.6;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rOuter, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Power Pros Meet Cursor (ミートカーソル) — normal cyan/gold vs fiery red 強振!
     if (st.pci) {
       const c = cam.proj(st.pci.x, st.pci.y, 0);
       const ex = cam.proj(st.pci.x + st.pciSize.rx, st.pci.y, 0), ey = cam.proj(st.pci.x, st.pci.y + st.pciSize.ry, 0);
       const rx = ex.x - c.x, ry = c.y - ey.y;
-      ctx.strokeStyle = 'rgba(255,255,255,0.96)'; ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,230,128,0.7)'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.ellipse(c.x, c.y, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-      ctx.beginPath();
-      ctx.moveTo(c.x - rx, c.y); ctx.lineTo(c.x - rx * 0.56, c.y);
-      ctx.moveTo(c.x + rx * 0.56, c.y); ctx.lineTo(c.x + rx, c.y);
-      ctx.moveTo(c.x, c.y - ry); ctx.lineTo(c.x, c.y - ry * 0.56);
-      ctx.moveTo(c.x, c.y + ry * 0.56); ctx.lineTo(c.x, c.y + ry);
-      ctx.stroke();
-      ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.arc(c.x, c.y, 3.2, 0, Math.PI * 2); ctx.fill();
+      const pwr = !!st.powerMode;
+      ctx.save();
+      if (pwr) {
+        ctx.fillStyle = 'rgba(255, 61, 0, 0.14)';
+        ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ff3d00'; ctx.lineWidth = 3.2;
+        ctx.shadowColor = '#ff3d00'; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffab00'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.ellipse(c.x, c.y, rx * 0.45, ry * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#ffea00';
+        ctx.beginPath();
+        ctx.moveTo(c.x - rx - 6, c.y); ctx.lineTo(c.x - rx * 0.52, c.y);
+        ctx.moveTo(c.x + rx * 0.52, c.y); ctx.lineTo(c.x + rx + 6, c.y);
+        ctx.moveTo(c.x, c.y - ry - 6); ctx.lineTo(c.x, c.y - ry * 0.52);
+        ctx.moveTo(c.x, c.y + ry * 0.52); ctx.lineTo(c.x, c.y + ry + 6);
+        ctx.stroke();
+        ctx.fillStyle = '#ff3d00'; ctx.beginPath(); ctx.arc(c.x, c.y, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255, 61, 0, 0.92)';
+        ctx.fillRect(c.x - 24, c.y + ry + 6, 48, 17);
+        ctx.fillStyle = '#fff'; ctx.font = '900 11px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(st.pwrLabel || '強振', c.x, c.y + ry + 15);
+      } else {
+        ctx.fillStyle = 'rgba(64, 196, 255, 0.08)';
+        ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.96)'; ctx.lineWidth = 2.6;
+        ctx.shadowColor = '#40c4ff'; ctx.shadowBlur = 7;
+        ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255,230,128,0.8)'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.ellipse(c.x, c.y, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+        ctx.beginPath();
+        ctx.moveTo(c.x - rx, c.y); ctx.lineTo(c.x - rx * 0.56, c.y);
+        ctx.moveTo(c.x + rx * 0.56, c.y); ctx.lineTo(c.x + rx, c.y);
+        ctx.moveTo(c.x, c.y - ry); ctx.lineTo(c.x, c.y - ry * 0.56);
+        ctx.moveTo(c.x, c.y + ry * 0.56); ctx.lineTo(c.x, c.y + ry);
+        ctx.stroke();
+        ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.arc(c.x, c.y, 3.4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Steal armed glowing indicator
+    if (st.stealArmed) {
+      ctx.save();
+      const pulse = 0.8 + Math.sin(performance.now() * 0.012) * 0.2;
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = 'rgba(255, 193, 7, 0.92)';
+      ctx.fillRect(280, 560, 146, 26);
+      ctx.fillStyle = '#111'; ctx.font = '900 13px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(st.stealLabel || '🏃 STEAL ARMED', 353, 573);
+      ctx.restore();
     }
 
     // pitching target reticle
@@ -948,20 +1102,25 @@
       }
     }
 
-    // contact shockwave + spark rays
+    // contact shockwave + Power Pros 12-ray starburst
     if (st.flash) {
       const c = cam.proj(st.flash.x, st.flash.y, 0);
       const u = 1 - st.flash.a;
+      ctx.save();
+      ctx.fillStyle = `rgba(255,255,220,${st.flash.a * 0.55})`;
+      ctx.beginPath(); ctx.arc(c.x, c.y, 16 + u * 34, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = `rgba(255,245,190,${st.flash.a})`;
-      ctx.lineWidth = 4 * st.flash.a;
-      ctx.beginPath(); ctx.arc(c.x, c.y, 18 + u * 68, 0, Math.PI * 2); ctx.stroke();
-      for (let i = 0; i < 8; i++) {
-        const ang = (i / 8) * Math.PI * 2 + u * 0.4;
-        const r0 = 12 + u * 40, r1 = r0 + 18 * st.flash.a;
-        ctx.strokeStyle = `rgba(255,220,90,${st.flash.a})`; ctx.lineWidth = 2.2;
+      ctx.lineWidth = 4.5 * st.flash.a;
+      ctx.beginPath(); ctx.arc(c.x, c.y, 18 + u * 78, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2 + u * 0.35;
+        const r0 = 10 + u * 44, r1 = r0 + (i % 2 === 0 ? 28 : 16) * st.flash.a;
+        ctx.strokeStyle = i % 2 === 0 ? `rgba(255,215,64,${st.flash.a})` : `rgba(255,255,255,${st.flash.a})`;
+        ctx.lineWidth = i % 2 === 0 ? 3 : 2;
         ctx.beginPath(); ctx.moveTo(c.x + Math.cos(ang) * r0, c.y + Math.sin(ang) * r0);
         ctx.lineTo(c.x + Math.cos(ang) * r1, c.y + Math.sin(ang) * r1); ctx.stroke();
       }
+      ctx.restore();
     }
   };
 

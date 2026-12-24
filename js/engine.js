@@ -47,10 +47,25 @@
   E.fieldName = s => (s < -15 ? 'left' : s > 15 ? 'right' : 'center');
   E.fieldZh = s => (s < -15 ? '左外野' : s > 15 ? '右外野' : '中外野');
 
+  // ------------------------------------------------------------------ Power Pros helpers
+  E.grade = function (v) {
+    if (v >= 90) return { g: 'S', col: '#ff4081' };
+    if (v >= 80) return { g: 'A', col: '#ff5252' };
+    if (v >= 70) return { g: 'B', col: '#ff9100' };
+    if (v >= 60) return { g: 'C', col: '#ffd740' };
+    if (v >= 50) return { g: 'D', col: '#69f0ae' };
+    if (v >= 40) return { g: 'E', col: '#40c4ff' };
+    if (v >= 30) return { g: 'F', col: '#7c4dff' };
+    return { g: 'G', col: '#9e9e9e' };
+  };
+  E.trajectory = pow => (pow >= 80 ? 4 : pow >= 66 ? 3 : pow >= 52 ? 2 : 1);
+  E.breakLevel = r => clamp(Math.round((r - 45) / 8), 1, 7);
+
   // ------------------------------------------------------------------ teams
   function hitter(a) {
     return { name: a[0], en: a[1] || '', pos: a[2], bats: a[3], con: a[4], pow: a[5], eye: a[6], spd: a[7], fld: a[8], arm: a[9], isP: false };
   }
+  E.hitter = hitter;
   function pitcher(a) {
     return {
       name: a[0], en: a[1] || '', role: a[2], throws: a[3], velo: a[4], ctrl: a[5], stam: a[6],
@@ -58,12 +73,13 @@
       isP: true, pos: 'P', bats: a[3], spd: 45, fld: 62, arm: 75, con: 30, pow: 30, eye: 30,
     };
   }
-  E.buildTeam = function (def) {
+  E.buildTeam = function (def, customLineup, customBench) {
     const t = {
       id: def.id, name: def.name, en: def.en, short: def.short, abbr: def.abbr,
       color: def.color, color2: def.color2, text: def.text || '#fff',
-      lineup: def.lineup.map(hitter), bench: (def.bench || []).map(hitter),
+      lineup: (customLineup || def.lineup).map(hitter), bench: (customBench || def.bench || []).map(hitter),
       rotation: def.sp.map(pitcher), bullpen: def.rp.map(pitcher),
+      usedHitters: [],
     };
     return t;
   };
@@ -118,7 +134,10 @@
   class Game {
     constructor(awayDef, homeDef, opt) {
       this.opt = Object.assign({ innings: 9, userSide: 1, difficulty: 'veteran', awaySP: 0, homeSP: 0 }, opt || {});
-      this.teams = [E.buildTeam(awayDef), E.buildTeam(homeDef)];
+      this.teams = [
+        E.buildTeam(awayDef, this.opt.awayLineup, this.opt.awayBench),
+        E.buildTeam(homeDef, this.opt.homeLineup, this.opt.homeBench),
+      ];
       this.teams.forEach((t, i) => {
         t.side = i; t.order = 0; t.runs = 0; t.hits = 0; t.errors = 0; t.line = [];
         t.pitcher = t.rotation[(i === 0 ? this.opt.awaySP : this.opt.homeSP) || 0];
@@ -181,6 +200,105 @@
       return np;
     }
     changePitcher(np) { const t = this.fld; t.pitcher = np; if (!t.usedPitchers.includes(np)) t.usedPitchers.push(np); }
+    subPitcher(side, np) {
+      const t = this.teams[side];
+      if (!t || !np) return null;
+      t.pitcher = np;
+      if (!t.usedPitchers.includes(np)) t.usedPitchers.push(np);
+      return np;
+    }
+    swapOrder(side, i, j) {
+      const t = this.teams[side];
+      if (!t || i < 0 || j < 0 || i >= t.lineup.length || j >= t.lineup.length || i === j) return false;
+      const tmp = t.lineup[i]; t.lineup[i] = t.lineup[j]; t.lineup[j] = tmp;
+      return true;
+    }
+    subHitter(side, lineupIdx, benchIdx) {
+      const t = this.teams[side];
+      if (!t || lineupIdx < 0 || lineupIdx >= t.lineup.length || benchIdx < 0 || benchIdx >= t.bench.length) return null;
+      const oldP = t.lineup[lineupIdx];
+      const newP = t.bench.splice(benchIdx, 1)[0];
+      // Preserve the outgoing starter's defensive position so fielding always keeps all 9 positions valid
+      newP.pos = oldP.pos;
+      t.lineup[lineupIdx] = newP;
+      t.usedHitters.push(oldP);
+      for (let b = 0; b < 3; b++) {
+        if (this.bases[b] === oldP) this.bases[b] = newP;
+      }
+      return { out: oldP, in: newP, pos: newP.pos, slot: lineupIdx + 1 };
+    }
+    pinchRun(side, baseIdx, benchIdx) {
+      if (baseIdx < 0 || baseIdx > 2) return null;
+      const runner = this.bases[baseIdx];
+      if (!runner) return null;
+      const t = this.teams[side];
+      const lineupIdx = t.lineup.indexOf(runner);
+      if (lineupIdx < 0) return null;
+      const res = this.subHitter(side, lineupIdx, benchIdx);
+      if (res) res.base = baseIdx + 1;
+      return res;
+    }
+    canSteal() {
+      if (this.bases[1] && !this.bases[2]) return { from: 2, to: 3, runner: this.bases[1] };
+      if (this.bases[0] && !this.bases[1]) return { from: 1, to: 2, runner: this.bases[0] };
+      return null;
+    }
+    attemptSteal(pitch) {
+      const target = this.canSteal();
+      if (!target) return null;
+      const { from, to, runner } = target;
+      const fielders = this.fielders();
+      const catcher = fielders.find(f => f.pos === 'C') || { player: { arm: 72 } };
+      const runT = 3.25 - (runner.spd - 50) * 0.015 + (to === 3 ? -0.15 : 0);
+      const thrT = 2.05 + (100 - catcher.player.arm) * 0.011 + (pitch && pitch.mph < 86 ? 0.14 : 0) + gauss() * 0.18;
+      const safe = runT < thrT;
+      this.bases[from - 1] = null;
+      if (safe) {
+        this.bases[to - 1] = runner;
+      } else {
+        this.outs++;
+        this.pitcher.g.outs++;
+      }
+      let halfOver = false;
+      if (this.outs >= 3) {
+        this.outs = 3;
+        this.bases = [null, null, null];
+        halfOver = true;
+        this.needHalfEnd = true;
+      }
+      const coverPos = to === 2 ? 'SS' : '3B';
+      const anim = { ball: [{ t: 0, x: 0, y: 3.5, z: -2 }, { t: 0.55, x: 0, y: 4.5, z: 0 }], fielders: {}, runners: [], throws: [], dur: Math.max(runT, thrT) + 1.15, catchT: thrT, fielder: coverPos, field: fielders.map(f => ({ pos: f.pos, x: f.x, z: f.z })) };
+      fielders.forEach(f => { anim.fielders[f.pos] = [{ t: 0, x: f.x, z: f.z }]; });
+      const moveStealF = (pos, t0, x, z, spd) => {
+        const arr = anim.fielders[pos]; if (!arr) return;
+        const last = arr[arr.length - 1];
+        const d = hyp(x - last.x, z - last.z);
+        if (d < 2) return;
+        const ts = Math.max(t0, last.t);
+        arr.push({ t: ts, x: last.x, z: last.z }, { t: ts + d / spd, x, z });
+      };
+      moveStealF('C', 0.1, 0, 1.5, 16);
+      moveStealF(coverPos, 0.15, E.BASES[to].x, E.BASES[to].z, 22);
+      if (to === 2) {
+        moveStealF('2B', 0.25, 10, 138, 20);
+        moveStealF('CF', 0.35, 0, 225, 22);
+      } else {
+        moveStealF('LF', 0.35, -108, 128, 22);
+        moveStealF('SS', 0.25, -45, 92, 20);
+      }
+      anim.throws.push({ t0: 0.55, t1: thrT, from: { x: 0, z: 0 }, to: { x: E.BASES[to].x, z: E.BASES[to].z }, fromPos: 'C', toPos: coverPos });
+      anim.runners.push({ p: runner, keys: runKeys(from, to, 0.05, runT), out: !safe, slide: true });
+      [1, 2, 3].forEach(b => {
+        if (b !== from && this.bases[b - 1]) {
+          anim.runners.push({ p: this.bases[b - 1], keys: [{ t: 0, ...E.BASES[b] }] });
+        }
+      });
+      return {
+        type: 'steal', safe, from, to, runner, halfOver, anim, big: true,
+        text: safe ? `Stolen base! (${to}B)` : `Caught stealing at ${to}B!`,
+        zh: safe ? `盜壘成功！（${to}壘）` : `盜壘刺殺！（${to}壘）`,
+      };
+    }
     availablePitchers() { const t = this.fld; return t.bullpen.concat(t.rotation).filter(x => !t.usedPitchers.includes(x)); }
     registerPitch() { const p = this.pitcher; p.g.pitches++; p.energy = Math.max(0, p.energy - 100 / (15 + p.stam)); }
 
@@ -382,6 +500,14 @@
       const anim = { ball: [], fielders: {}, runners: [], throws: [], dur: 0, catchT: null, field: fielders.map(f => ({ pos: f.pos, x: f.x, z: f.z })) };
       play.anim = anim;
       fielders.forEach(f => { anim.fielders[f.pos] = [{ t: 0, x: f.x, z: f.z }]; });
+      const moveF = (pos, t0, x, z, spd) => {
+        const arr = anim.fielders[pos]; if (!arr) return;
+        const last = arr[arr.length - 1];
+        const d = hyp(x - last.x, z - last.z);
+        if (d < 2) return;
+        const ts = Math.max(t0, last.t);
+        arr.push({ t: ts, x: last.x, z: last.z }, { t: ts + d / spd, x, z });
+      };
       const t1 = this.homeToFirst(bat);
       const runners = [3, 2, 1].filter(b => this.bases[b - 1]).map(b => ({ p: this.bases[b - 1], from: b }));
       const fieldName = E.fieldName(bb.spray), fieldZh = E.fieldZh(bb.spray);
@@ -391,6 +517,19 @@
         play.kind = 'HR'; play.hit = true;
         play.scored = runners.map(r => r.p).concat([bat]);
         anim.ball = pts;
+        // Outfielders chase toward the warning track & infielders jog near the diamond!
+        const last = pts[pts.length - 1];
+        fielders.forEach(fl => {
+          if (OF[fl.pos]) {
+            const dx = last.x - fl.x, dz = last.z - fl.z, dd = Math.max(1, hyp(dx, dz));
+            const runD = Math.min(82, dd * 0.62);
+            moveF(fl.pos, 0.25, fl.x + (dx / dd) * runD, fl.z + (dz / dd) * runD, 22);
+          } else if (fl.pos !== 'C') {
+            moveF(fl.pos, 0.45, fl.x * 0.86, fl.z * 0.88 + 6, 13);
+          } else {
+            moveF('C', 0.4, 0, 2, 12);
+          }
+        });
         runners.forEach(r => anim.runners.push({ p: r.p, keys: runKeys(r.from, 4, 0.6, 2.4) }));
         anim.runners.push({ p: bat, keys: runKeys(0, 4, 0.9, 2.4) });
         anim.dur = Math.min(pts[pts.length - 1].t + 2.6, 9);
@@ -437,11 +576,56 @@
       anim.catchT = tf;
       anim.fielder = f.pos;
       anim.fielders[f.pos].push({ t: best.react, x: f.x, z: f.z }, { t: Math.max(best.react + 0.05, Math.min(best.need, tf)), x: pf.x, z: pf.z });
+
+      // Multi-fielder choreography: EVERY fielder reacts, covers bags, cuts off, or backs up!
+      const choreographSupport = (targetBasePos) => {
+        if (f.pos !== '1B') moveF('1B', 0.25, 62.5, 63.6, 20);
+        else moveF('P', 0.30, 62.5, 63.6, 21);
+        if (f.pos !== '3B') moveF('3B', 0.28, -62.5, 63.6, 20);
+        const midCover = f.pos === 'SS' ? '2B' : (f.pos === '2B' ? 'SS' : (pf.x < 0 ? '2B' : 'SS'));
+        const midOther = midCover === 'SS' ? '2B' : 'SS';
+        if (f.pos !== midCover) moveF(midCover, 0.25, 0, 126.5, 22);
+        if (isOF) {
+          // Cutoff man lines up halfway between outfielder & target base
+          const tb = targetBasePos || E.BASES[2];
+          if (f.pos !== midOther) moveF(midOther, 0.28, pf.x * 0.52 + tb.x * 0.48, pf.z * 0.52 + tb.z * 0.48, 22);
+          // Other outfielders sprint to back up deep ball
+          ['LF', 'CF', 'RF'].forEach(op => {
+            if (op === f.pos) return;
+            const ofObj = fielders.find(x => x.pos === op);
+            if (!ofObj) return;
+            const dx = pf.x - ofObj.x, dz = pf.z - ofObj.z, dd = Math.max(1, hyp(dx, dz));
+            const moveD = Math.min(72, dd * 0.42);
+            moveF(op, 0.25, ofObj.x + (dx / dd) * moveD, ofObj.z + (dz / dd) * moveD + 10, 23);
+          });
+        } else {
+          if (f.pos !== midOther) {
+            const bx = pf.x >= 0 ? -18 : 18;
+            moveF(midOther, 0.32, bx, 138, 19);
+          }
+          // Outfielders charge inward to back up infield throws!
+          ['LF', 'CF', 'RF'].forEach(op => {
+            const ofObj = fielders.find(x => x.pos === op);
+            if (!ofObj) return;
+            const ang = Math.atan2(ofObj.x, ofObj.z);
+            const dist = hyp(ofObj.x, ofObj.z);
+            const inD = Math.max(185, dist - (pf.x * ofObj.x >= 0 ? 48 : 28));
+            moveF(op, 0.30, Math.sin(ang) * inD, Math.cos(ang) * inD, 21);
+          });
+        }
+        if (f.pos !== 'P' && f.pos !== '1B') {
+          moveF('P', 0.42, pf.x >= 0 ? -22 : 22, 52, 16);
+        }
+        if (f.pos !== 'C') {
+          moveF('C', 0.35, isOF ? 0 : 20, isOF ? 2.5 : 18, 17);
+        }
+      };
+
       const pn = E.POSNUM[f.pos];
-      const addThrow = (from, to, t0, spd) => {
+      const addThrow = (from, to, t0, spd, fromPos, toPos) => {
         const d = hyp(to.x - from.x, to.z - from.z);
         const t1x = t0 + d / spd;
-        anim.throws.push({ t0, t1: t1x, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z } });
+        anim.throws.push({ t0, t1: t1x, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z }, fromPos: fromPos || f.pos, toPos: toPos || '' });
         return t1x;
       };
       const nb = [...this.bases];
@@ -458,6 +642,7 @@
           play.text = kind === 'PO' ? `Pop out to ${f.pos}` : kind === 'LO' ? `Line out to ${f.pos}` : `Fly out to ${f.pos}`;
           play.zh = kind === 'LO' ? '平飛球接殺' : '飛球接殺';
           play.bases = nb;
+          choreographSupport(E.BASES[0]);
           runners.forEach(r => anim.runners.push({ p: r.p, keys: [{ t: 0, ...E.BASES[r.from] }] }));
           anim.runners.push({ p: bat, keys: runKeys(0, 1, 0.3, 0, t1 * 0.6).map((k, i) => i ? { ...k, x: k.x * 0.6, z: k.z * 0.6 } : k), fade: tf + 0.5 });
           const outsAfter = this.outs + 1;
@@ -470,9 +655,10 @@
               const margin = thrT - tr;
               if (margin > 0.15 || (margin > -0.3 && rand() < 0.45)) {
                 const safe = margin + gauss() * 0.2 > 0;
-                addThrow(pf, home, tf + 0.45, this.armSpd(f, true));
+                addThrow(pf, home, tf + 0.45, this.armSpd(f, true), f.pos, 'C');
                 const rk = anim.runners.find(x => x.p === r);
                 rk.keys = [{ t: 0, ...E.BASES[3] }, { t: tf, ...E.BASES[3] }, { t: tr, ...E.BASES[0] }];
+                rk.slide = true;
                 nb[2] = null;
                 if (safe) { play.scored.push(r); play.ab = false; play.text += ' - sacrifice fly, run scores'; play.zh = '高飛犧牲打，跑者得分'; play.noRunsOn3 = false; }
                 else { play.outs++; rk.out = true; play.text += ' - runner out at home! Double play'; play.zh = '飛球接殺，本壘觸殺雙殺！'; }
@@ -489,11 +675,13 @@
           return play;
         }
         // dropped -> error, everyone moves up one
+        choreographSupport(E.BASES[1]);
         return this.errorPlay(play, anim, runners, bat, f, tf, t1, `Dropped fly ball! Error on ${f.pos}`, '失誤！飛球漏接');
       }
 
       // ---- ground ball fielded by an infielder
       if (!isOF) {
+        choreographSupport(E.BASES[1]);
         const arm = this.armSpd(f, false) - 5;
         const slack = tf - best.need;
         const transfer = ((f.pos === 'P' || f.pos === 'C') ? 0.75 : 0.6) + Math.abs(gauss()) * 0.25 + (slack < 0.3 ? 0.6 * (1 - slack / 0.3) : 0) + (bb.bunt ? 0.3 : 0);
@@ -511,17 +699,18 @@
           const r1 = nb[0], t2r = this.baseTime(r1) - lead;
           const th2 = throwTo(2);
           if (th2.t < t2r) {
-            if (!th2.run) addThrow(pf, E.BASES[2], tf + transfer, arm);
+            const cover = (f.pos === 'SS' || f.pos === '3B') ? 4 : 6;
+            const coverPos = cover === 4 ? '2B' : 'SS';
+            if (!th2.run) addThrow(pf, E.BASES[2], tf + transfer, arm, f.pos, coverPos);
             const relayT = th2.t + 0.7 + 90 / 120;
             const dp = relayT < t1 + gauss() * 0.12;
-            addThrow(E.BASES[2], E.BASES[1], th2.t + 0.7, 120);
+            addThrow(E.BASES[2], E.BASES[1], th2.t + 0.7, 120, coverPos, '1B');
             const adv = advanceForced(nb, bat);
             const outs = dp ? 2 : 1;
             adv.bases[1] = null; if (dp) adv.bases[0] = null;
             play.outs = outs; play.bases = adv.bases; play.scored = adv.scored; play.noRunsOn3 = true; play.rbi = !dp;
             // non-forced runner on 3rd may score on a DP/FC with less than 2 outs after
             if (nb[2] && !forced3 && this.outs + outs < 3 && rand() < 0.5) { play.scored.push(nb[2]); play.bases[2] = null; }
-            const cover = (f.pos === 'SS' || f.pos === '3B') ? 4 : 6;
             play.kind = dp ? 'DP' : 'FC';
             play.text = dp ? `Double play! ${pn}-${cover}-3` : `Fielder's choice, out at 2B (${pn}-${cover})`;
             play.zh = dp ? '雙殺打！' : '野手選擇，二壘封殺';
@@ -532,7 +721,7 @@
         }
         if (!done) {
           const th1 = throwTo(1);
-          if (!th1.run) addThrow(pf, E.BASES[1], tf + transfer, arm);
+          if (!th1.run) addThrow(pf, E.BASES[1], tf + transfer, arm, f.pos, f.pos === '1B' ? 'P' : '1B');
           else anim.fielders[f.pos].push({ t: th1.t, x: E.BASES[1].x, z: E.BASES[1].z });
           const out = th1.t < t1 + gauss() * 0.08;
           if (out) {
@@ -592,9 +781,11 @@
         else { nbb[to - 1] = r.p; limit = to; }
       }
       if (n < 4) nbb[n - 1] = bat; else play.scored.push(bat);
-      anim.runners.push({ p: bat, keys: runKeys(0, n, 0.3, bt, t1 - 0.3) });
+      anim.runners.push({ p: bat, keys: runKeys(0, n, 0.3, bt, t1 - 0.3), slide: n >= 2 });
       const tgtBase = throwUsed ? throwUsed.base : Math.min(n + 1, 4);
-      addThrow(pf, E.BASES[tgtBase % 4], tf + pickup, arm);
+      const tgtPos = tgtBase % 4 === 0 ? 'C' : (tgtBase === 3 ? '3B' : 'SS');
+      choreographSupport(E.BASES[tgtBase % 4]);
+      addThrow(pf, E.BASES[tgtBase % 4], tf + pickup, arm, f.pos, tgtPos);
       play.bases = nbb;
       const kindTxt = { '1B': 'Single', '2B': 'Double', '3B': 'Triple', HR: 'Inside-the-park HOME RUN' }[play.kind];
       play.text = `${kindTxt} to ${fieldName}` + (play.scored.length ? ` - ${play.scored.length} run${play.scored.length > 1 ? 's' : ''} score` : '') + (play.outs ? ', runner thrown out!' : '');

@@ -39,12 +39,14 @@
           <h3><span data-i18n="awayLabel">客隊</span> <label class="you"><input type="radio" name="userSide" value="0" /> <span data-i18n="iControl">我方操作</span></label></h3>
           <div class="team-grid" id="awayGrid"></div>
           <label class="sp"><span data-i18n="spLabel">先發投手</span> <select id="awaySP"></select></label>
+          <button class="btn-mini" id="awayLineupBtn" data-i18n="editLineup">📋 自訂先發打序</button>
         </div>
         <div class="vs">VS</div>
         <div class="setup-col">
           <h3><span data-i18n="homeLabel">主隊</span> <label class="you"><input type="radio" name="userSide" value="1" checked /> <span data-i18n="iControl">我方操作</span></label></h3>
           <div class="team-grid" id="homeGrid"></div>
           <label class="sp"><span data-i18n="spLabel">先發投手</span> <select id="homeSP"></select></label>
+          <button class="btn-mini" id="homeLineupBtn" data-i18n="editLineup">📋 自訂先發打序</button>
         </div>
       </div>
       <div class="setup-opts">
@@ -107,6 +109,10 @@
       </div>
       <div id="lineMini"></div>
 
+      <div id="batActions" class="hidden">
+        <button class="abtn" id="pwrToggleBtn" data-i18n="powerSwingBtn">🔥 強振 (Q)</button>
+        <button class="abtn" id="stealBtn" data-i18n="stealBtn">🏃 盜壘 (G)</button>
+      </div>
       <div id="batterCard" class="card"></div>
       <div id="pitcherCard" class="card"></div>
 
@@ -118,6 +124,7 @@
       <div id="banner" class="hidden"></div>
       <div id="hint"></div>
       <div id="topBtns">
+        <button class="ibtn" id="rosterBtn" title="Roster (R)">👥</button>
         <button class="ibtn" id="todBtn" title="Time of Day (T)">☀️</button>
         <button class="ibtn lang-toggle" id="hudLangBtn" title="Switch Language (L)">EN</button>
         <button class="ibtn" id="drumBtn" title="Cheer drums (N)">🥁</button>
@@ -133,17 +140,49 @@
         <h2 data-i18n="paused">比賽暫停</h2>
         <div id="pauseLine"></div>
         <button class="btn" id="resumeBtn" data-i18n="resume">▶ 繼續比賽</button>
-        <button class="btn" id="bullpenBtn" data-i18n="bullpen">🔄 牛棚換投</button>
+        <button class="btn" id="bullpenBtn" data-i18n="rosterManage">👥 球員調度</button>
         <button class="btn" id="simBtn" data-i18n="simToEnd">⏩ 模擬至結束</button>
         <button class="btn" id="quitBtn" data-i18n="mainMenu">🏠 返回主選單</button>
       </div>
     </div>
+
+    <!-- ================= LINEUP EDITOR (Pre-Game) ================= -->
+    <div id="lineupModal" class="screen hidden dim">
+      <button class="lang-toggle corner-lang" title="Switch Language (L)">EN</button>
+      <div class="panel xwide">
+        <h2 id="lineupTitle">自訂先發打序</h2>
+        <div class="lineup-tip" data-i18n="lineupTip">點選先發與板凳球員即可互換（自動保留守備位置），按 ▲/▼ 調整棒次</div>
+        <div class="lineup-cols">
+          <div>
+            <h3 data-i18n="startingLineup">先發打序 (1-9)</h3>
+            <div id="lineupStarters"></div>
+          </div>
+          <div>
+            <h3 data-i18n="benchPlayers">板凳替補</h3>
+            <div id="lineupBench"></div>
+          </div>
+        </div>
+        <div class="setup-btns">
+          <button class="btn" id="lineupResetBtn" data-i18n="resetDefault">↺ 恢復預設</button>
+          <button class="btn big" id="lineupDoneBtn" data-i18n="doneBtn">✔ 完成</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= IN-GAME ROSTER MANAGER ================= -->
     <div id="bullpen" class="screen hidden dim">
       <button class="lang-toggle corner-lang" title="Switch Language (L)">EN</button>
-      <div class="panel wide">
-        <h2 data-i18n="bullpenTitle">牛棚換投</h2>
+      <div class="panel xwide">
+        <h2 id="rosterTitle" data-i18n="rosterTitle">球員調度</h2>
+        <div class="rtabs">
+          <button class="rtab sel" data-tab="lineup" data-i18n="tabLineup">🏏 打序 / 代打</button>
+          <button class="rtab" data-tab="pinchrun" data-i18n="tabPinchRun">🏃 壘上代跑</button>
+          <button class="rtab" data-tab="bullpen" data-i18n="tabBullpen">⚾ 牛棚換投</button>
+        </div>
         <div id="bullpenList"></div>
-        <button class="btn" id="bullpenBack" data-i18n="back">← 返回</button>
+        <div class="setup-btns">
+          <button class="btn" id="bullpenBack" data-i18n="back">← 返回</button>
+        </div>
       </div>
     </div>
 

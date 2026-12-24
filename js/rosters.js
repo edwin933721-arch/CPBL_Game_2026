@@ -26,9 +26,13 @@ window.CPBL_TEAMS = [
       ['高宇杰', 'Kao Yu-Chieh', 'C', 'R', 60, 55, 55, 35, 80, 82],
     ],
     bench: [
-      ['曾頌恩', 'Tseng Sung-En', 'OF', 'R', 66, 50, 55, 75, 72, 70],
-      ['宋晟睿', 'Sung Cheng-Jui', 'OF', 'L', 64, 55, 52, 68, 68, 66],
+      ['曾頌恩', 'Tseng Sung-En', 'OF', 'R', 66, 60, 55, 72, 70, 70],
+      ['宋晟睿', 'Sung Cheng-Jui', 'OF', 'L', 64, 55, 52, 78, 76, 70],
       ['黃韋盛', 'Huang Wei-Sheng', 'IF', 'R', 62, 50, 52, 66, 72, 70],
+      ['林書逸', 'Lin Shu-Yi', 'OF', 'L', 63, 46, 58, 74, 72, 64],
+      ['陳統恩', 'Chen Tung-En', 'C', 'R', 54, 48, 50, 42, 72, 74],
+      ['楊祥禾', 'Yang Hsiang-Ho', 'IF', 'R', 58, 42, 52, 76, 78, 72],
+      ['蘇緯達', 'Su Wei-Ta', 'IF', 'L', 60, 68, 54, 34, 60, 60],
     ],
     sp: [
       ['德保拉', 'José De Paula', 'SP', 'L', 150, 68, 92, 'FF80 CH82 SL70 CU60'],
@@ -43,6 +47,9 @@ window.CPBL_TEAMS = [
       ['黃恩賜', 'Huang En-Tzu', 'RP', 'R', 150, 58, 30, 'FF76 SL70'],
       ['吳俊偉', 'Wu Chun-Wei', 'RP', 'R', 146, 66, 35, 'SI72 SL68 CH60'],
       ['謝榮豪', 'Hsieh Jung-Hao', 'RP', 'R', 149, 60, 30, 'FF74 FS70'],
+      ['蔡齊哲', 'Tsai Chi-Che', 'RP', 'R', 146, 64, 32, 'SI72 SL66 CH62'],
+      ['李振昌', 'C.C. Lee', 'RP', 'R', 148, 68, 28, 'FF74 SL78 FS66'],
+      ['陳琥', 'Chen Hu', 'RP', 'R', 147, 56, 36, 'FF70 SL66 CU64'],
     ],
   },
   {
@@ -60,9 +67,13 @@ window.CPBL_TEAMS = [
       ['陳聖平', 'Chen Sheng-Ping', 'SS', 'R', 64, 45, 55, 68, 80, 76],
     ],
     bench: [
-      ['林佳緯', 'Lin Chia-Wei', 'OF', 'L', 62, 50, 54, 70, 70, 66],
+      ['林佳緯', 'Lin Chia-Wei', 'OF', 'L', 66, 56, 56, 78, 76, 72],
       ['張翔', 'Chang Hsiang', 'C', 'R', 56, 50, 50, 40, 72, 74],
       ['朱迦恩', 'Chu Chia-En', 'OF', 'R', 60, 56, 50, 66, 68, 68],
+      ['林安可', 'Lin An-Ko', 'OF', 'L', 70, 84, 62, 54, 62, 66],
+      ['陳鏞基', 'Chen Yung-Chi', 'IF', 'R', 72, 64, 66, 48, 72, 72],
+      ['林益全', 'Lin Yi-Chuan', 'IF', 'L', 68, 62, 60, 34, 62, 58],
+      ['許哲晏', 'Hsu Che-Yen', 'IF', 'R', 60, 44, 54, 70, 76, 72],
     ],
     sp: [
       ['布雷克', 'Brock Dykxhoorn', 'SP', 'R', 147, 76, 95, 'SI80 SL72 CU70 CH64'],
@@ -76,6 +87,9 @@ window.CPBL_TEAMS = [
       ['劉軒荅', 'Liu Hsuan-Ta', 'RP', 'R', 147, 60, 30, 'FF72 SL70'],
       ['林詔恩', 'Lin Chao-En', 'RP', 'L', 142, 66, 40, 'FF64 CU68 CH66'],
       ['胡智爲', 'Hu Chih-Wei', 'RP', 'R', 145, 68, 50, 'FF66 SL68 CH70 CU60'],
+      ['邱浩鈞', 'Chiu Hao-Chun', 'RP', 'R', 146, 64, 30, 'FF70 SL72 CH62'],
+      ['裴瑞茲', 'Héctor Pérez', 'RP', 'R', 153, 58, 28, 'FF80 SL72 FS68'],
+      ['高塩將樹', 'Masaki Takashio', 'RP', 'R', 145, 72, 34, 'FF68 SL70 FS72 CU62'],
     ],
   },
   {
@@ -96,6 +110,10 @@ window.CPBL_TEAMS = [
       ['林泓育', 'Lin Hung-Yu', 'C', 'R', 66, 70, 64, 25, 62, 66],
       ['宋嘉翔', 'Sung Chia-Hsiang', 'C', 'R', 56, 45, 52, 45, 84, 84],
       ['林智平', 'Lin Chih-Ping', 'IF', 'R', 64, 40, 60, 66, 72, 66],
+      ['余德龍', 'Yu Te-Lung', 'IF', 'R', 62, 46, 54, 72, 76, 74],
+      ['蔡鎮宇', 'Tsai Chen-Yu', 'OF', 'R', 58, 48, 50, 74, 70, 68],
+      ['馮健庭', 'Feng Chien-Ting', 'IF', 'R', 60, 44, 54, 62, 70, 66],
+      ['林政華', 'Lin Cheng-Hua', 'OF', 'L', 62, 46, 56, 80, 74, 68],
     ],
     sp: [
       ['威能帝', 'Pedro Fernández', 'SP', 'R', 152, 64, 90, 'FF76 SL74 CH70'],
@@ -110,6 +128,8 @@ window.CPBL_TEAMS = [
       ['邱駿威', 'Chiu Chun-Wei', 'RP', 'R', 148, 60, 30, 'FF72 FS68'],
       ['莊昕諺', 'Chuang Hsin-Yen', 'RP', 'R', 146, 62, 30, 'FF68 SL68'],
       ['蘇俊璋', 'Su Chun-Chang', 'RP', 'R', 144, 66, 35, 'SI68 CH66'],
+      ['陳柏豪', 'Chen Po-Hao', 'CL', 'R', 150, 66, 26, 'FF78 SL72 CH66'],
+      ['黃偉晟', 'Huang Wei-Sheng', 'RP', 'R', 145, 64, 30, 'FF68 SL66 CU62'],
     ],
   },
   {
@@ -128,8 +148,12 @@ window.CPBL_TEAMS = [
     ],
     bench: [
       ['張進德', 'Chang Chin-Te', 'C', 'R', 60, 55, 55, 35, 76, 76],
-      ['高國麟', 'Kao Kuo-Lin', 'IF', 'R', 60, 58, 52, 50, 66, 66],
+      ['高國麟', 'Kao Kuo-Lin', 'IF', 'R', 60, 64, 52, 50, 66, 66],
       ['王苡丞', 'Wang Yi-Cheng', 'IF', 'R', 58, 45, 52, 62, 70, 68],
+      ['李宗賢', 'Lee Tsung-Hsien', 'IF', 'R', 66, 44, 56, 82, 78, 72],
+      ['周佳樂', 'Chou Chia-Le', 'OF', 'L', 62, 46, 54, 78, 74, 70],
+      ['池恩齊', 'Chih En-Chi', 'IF', 'L', 64, 42, 58, 74, 76, 72],
+      ['孔念恩', 'Kung Nien-En', 'OF', 'L', 60, 52, 52, 72, 72, 72],
     ],
     sp: [
       ['魔力藍', 'Shawn Morimando', 'SP', 'L', 146, 70, 90, 'FF70 SL72 CH74 CU62'],
@@ -144,6 +168,8 @@ window.CPBL_TEAMS = [
       ['黃保羅', 'Huang Pao-Lo', 'RP', 'R', 148, 60, 30, 'FF72 SL66'],
       ['李吳永勤', 'Li-Wu Yung-Chin', 'RP', 'R', 146, 62, 30, 'FF68 CU66'],
       ['賴鴻誠', 'Lai Hung-Cheng', 'RP', 'R', 150, 56, 30, 'FF74 SL66'],
+      ['富藍戈', 'Enderson Franco', 'CL', 'R', 155, 62, 24, 'FF84 SL74 CH68'],
+      ['曾峻岳', 'Tseng Jyun-Yue', 'RP', 'R', 154, 66, 25, 'FF82 SL76 FS70'],
     ],
   },
   {
@@ -162,7 +188,12 @@ window.CPBL_TEAMS = [
     ],
     bench: [
       ['劉俊緯', 'Liu Chun-Wei', 'IF', 'R', 62, 48, 54, 64, 74, 70],
-      ['張祐銘', 'Chang Yu-Ming', 'OF', 'L', 62, 52, 54, 70, 70, 66],
+      ['張祐銘', 'Chang Yu-Ming', 'OF', 'L', 62, 52, 54, 76, 72, 68],
+      ['蔣少宏', 'Chiang Shao-Hung', 'C', 'R', 60, 56, 56, 40, 82, 82],
+      ['拿莫·伊漾', 'Namoh Iyang', 'IF', 'R', 58, 70, 50, 62, 70, 70],
+      ['曾聖安', 'Tseng Sheng-An', 'OF', 'L', 62, 54, 54, 78, 74, 70],
+      ['鄭鎧文', 'Cheng Kai-Wen', 'OF', 'R', 56, 68, 48, 50, 64, 66],
+      ['石翔宇', 'Shih Hsiang-Yu', 'IF', 'R', 58, 44, 54, 68, 74, 70],
     ],
     sp: [
       ['蔣銲', 'John Gant', 'SP', 'R', 150, 70, 92, 'FF74 CH76 SL70 CU66'],
@@ -176,6 +207,9 @@ window.CPBL_TEAMS = [
       ['曹祐齊', 'Tsao Yu-Chi', 'RP', 'R', 147, 62, 30, 'FF72 SL68'],
       ['郭郁政', 'Kuo Yu-Cheng', 'RP', 'R', 148, 60, 30, 'FF72 FS66'],
       ['陳禹勳', 'Chen Yu-Hsun', 'RP', 'R', 145, 70, 30, 'FF66 SL72 SI66'],
+      ['銳歐', 'Rio Gomez', 'RP', 'L', 146, 70, 36, 'FF72 SL76 CH68'],
+      ['羅華韋', 'Lo Hua-Wei', 'RP', 'L', 144, 64, 28, 'FF66 SL70 CU64'],
+      ['呂偉晟', 'Lu Wei-Sheng', 'RP', 'R', 149, 58, 28, 'FF74 SL68 FS64'],
     ],
   },
   {
@@ -195,7 +229,11 @@ window.CPBL_TEAMS = [
     bench: [
       ['劉時豪', 'Liu Shih-Hao', 'C', 'R', 56, 50, 50, 40, 72, 74],
       ['杜家明', 'Tu Chia-Ming', 'IF', 'R', 60, 50, 52, 60, 70, 68],
-      ['葉保弟', 'Yeh Pao-Ti', 'OF', 'L', 60, 52, 52, 72, 70, 66],
+      ['葉保弟', 'Yeh Pao-Ti', 'OF', 'L', 60, 52, 52, 76, 70, 68],
+      ['紀慶然', 'Chi Ching-Jan', 'OF', 'L', 64, 48, 56, 78, 72, 68],
+      ['林家鋐', 'Lin Chia-Hung', 'IF', 'L', 62, 46, 56, 72, 74, 68],
+      ['顏郁軒', 'Yen Yu-Hsuan', 'IF', 'L', 60, 64, 52, 42, 62, 62],
+      ['高聖恩', 'Kao Sheng-En', 'OF', 'R', 58, 54, 50, 74, 72, 70],
     ],
     sp: [
       ['後勁', 'Bradin Hagens', 'SP', 'R', 150, 68, 90, 'FF72 CU72 CH70 SL66'],
@@ -209,6 +247,10 @@ window.CPBL_TEAMS = [
       ['王維中', 'Wang Wei-Chung', 'RP', 'L', 148, 60, 35, 'FF72 SL70 CH62'],
       ['施子謙', 'Shih Tzu-Chien', 'RP', 'R', 147, 64, 30, 'FF70 SL66'],
       ['黃群', 'Huang Chun', 'RP', 'R', 146, 62, 30, 'FF70 FS66'],
+      ['林詩翔', 'Lin Shih-Hsiang', 'RP', 'R', 149, 64, 28, 'FF74 CH72 SL66'],
+      ['許育銘', 'Hsu Yu-Ming', 'RP', 'L', 144, 64, 30, 'FF68 SL70 CH66'],
+      ['伍祐城', 'Wu Yu-Cheng', 'RP', 'R', 149, 58, 34, 'FF74 SL68 FS66'],
+      ['雷公', 'Reymin Guduan', 'CL', 'L', 153, 56, 24, 'FF80 SL72 SI70'],
     ],
   },
 ];

@@ -57,6 +57,10 @@ sh setup_three.sh
 ### 動畫剪輯名稱建議
 - 投手模型（`pitcher.glb`）：動畫名稱包含 `pitch` / `windup` / `throw` 都會自動對應（待機則找 `idle`）。
 - 打者模型（`batter.glb`）：動畫名稱包含 `swing` / `hit` / `bat` 都會自動對應（準備姿勢找 `idle`）。
+- 守備球員額外動作（選配，填進 `assets/models/manifest.json` 即可自動載入，填 `null` 或省略不會產生 404）：
+  - `"fielderRun"`：Mixamo 搜尋 `Fast Run` / `Running`
+  - `"fielderThrow"`：Mixamo 搜尋 `Throwing` / `Baseball Throw`
+  - `"fielderCatch"`：Mixamo 搜尋 `Catching` / `Baseball Catch`
 - 若使用 `stadium.glb`，建議本壘板對齊原點 `(0, 0, 0)`、中外野朝 `+Z` 方向（單位：英尺 ft，或在 `js/render_three.js` 調整 `STADIUM_SCALE`）。
 
 ---

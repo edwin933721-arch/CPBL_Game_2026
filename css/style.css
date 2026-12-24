@@ -126,15 +126,60 @@ select { font: inherit; font-size: 15px; padding: 6px 8px; border-radius: 6px; m
 /* ---------- panels ---------- */
 .panel { background: rgba(14,22,45,.96); border: 1px solid rgba(255,255,255,.18); border-radius: 16px; padding: 22px 30px; min-width: 360px; display: flex; flex-direction: column; gap: 12px; align-items: stretch; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
 .panel.wide { min-width: 820px; max-height: 660px; overflow: auto; }
-.panel h2 { margin: 0 0 6px; text-align: center; }
+.panel.xwide { width: 1080px; max-width: 96%; max-height: 675px; overflow: hidden; padding: 18px 24px; }
+.panel h2 { margin: 0 0 4px; text-align: center; }
 table.box { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 table.box th, table.box td { padding: 5px 8px; text-align: center; border-bottom: 1px solid rgba(255,255,255,.1); }
 table.box td.tm { text-align: left; font-weight: 800; }
 table.box .rhe { font-weight: 900; background: rgba(255,255,255,.06); }
-.bp-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.05); cursor: pointer; }
-.bp-row:hover { background: rgba(255,215,64,.15); }
-.bp-row .nm { font-weight: 800; width: 150px; }
-.bp-row .bar { width: 120px; }
+.bp-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.05); cursor: pointer; margin-bottom: 5px; border: 1.5px solid transparent; }
+.bp-row:hover { background: rgba(255,215,64,.14); border-color: rgba(255,215,64,.45); }
+.bp-row .nm { font-weight: 800; width: 155px; }
+.bp-row .bar { width: 110px; }
 .stars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
 .star { background: rgba(255,255,255,.06); border-radius: 10px; padding: 8px 12px; font-size: 14px; }
 .star b { font-size: 16px; }
+
+/* ---------- Power Pros UI & Roster Manager ---------- */
+.btn-mini { margin-top: 8px; width: 100%; font: inherit; font-size: 13px; font-weight: 800; padding: 7px 10px; border-radius: 8px; border: 1.5px solid rgba(255,215,64,.45); background: rgba(255,215,64,.12); color: #ffe082; cursor: pointer; transition: all .12s; }
+.btn-mini:hover { background: rgba(255,215,64,.24); border-color: #ffd740; }
+.btn-mini.customized { background: rgba(105,240,174,.18); border-color: #69f0ae; color: #b9f6ca; }
+
+#batActions { position: absolute; left: 16px; bottom: 206px; display: flex; gap: 8px; pointer-events: auto; }
+.abtn { font: inherit; font-size: 12px; font-weight: 900; padding: 6px 12px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,.35); background: rgba(8,12,24,.88); color: #fff; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.45); transition: all .1s; }
+.abtn:hover:not(:disabled) { border-color: #ffd740; transform: translateY(-1px); }
+.abtn.active-pwr { background: linear-gradient(180deg, #ff5722, #bf360c); border-color: #ffea00; box-shadow: 0 0 14px rgba(255,87,34,.75); }
+.abtn.active-steal { background: linear-gradient(180deg, #ffc107, #ff8f00); color: #111; border-color: #fff; box-shadow: 0 0 14px rgba(255,193,7,.75); }
+.abtn:disabled { opacity: .38; cursor: not-allowed; }
+
+.pp-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 16px; border-radius: 4px; font-size: 10px; font-weight: 900; color: #111; padding: 0 3px; text-shadow: none; vertical-align: middle; }
+.pp-traj { display: inline-block; padding: 1px 6px; border-radius: 5px; background: rgba(255,215,64,.18); border: 1px solid rgba(255,215,64,.5); color: #ffd740; font-size: 10px; font-weight: 900; margin-left: 4px; }
+.bars.pp { grid-template-columns: 32px 20px 1fr 22px; }
+.pitch-compass-wrap { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 4px; }
+.pitch-compass { background: rgba(0,0,0,.3); border-radius: 10px; border: 1px solid rgba(255,255,255,.14); }
+.bp-pitches { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+.bp-pitches span { font-size: 10px; padding: 2px 6px; border-radius: 8px; background: rgba(255,255,255,.12); font-weight: 700; }
+
+.lineup-tip { text-align: center; font-size: 13px; color: #cfe0ff; opacity: .88; margin-bottom: 2px; }
+.lineup-cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; overflow: hidden; }
+.lineup-cols > div { display: flex; flex-direction: column; min-height: 0; max-height: 495px; overflow-y: auto; padding-right: 4px; }
+.lineup-cols h3 { margin: 0 0 6px; font-size: 14px; color: #ffd740; }
+.lrow { display: flex; align-items: center; gap: 7px; padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,.06); margin-bottom: 4px; cursor: pointer; border: 1.5px solid transparent; font-size: 13px; }
+.lrow:hover { background: rgba(255,255,255,.12); }
+.lrow.sel { border-color: #ffd740; background: rgba(255,215,64,.16); }
+.lrow.now { border-left: 4px solid #69f0ae; }
+.lrow .ord { width: 20px; font-weight: 900; color: #ffd740; text-align: center; }
+.lrow .pos { min-width: 28px; text-align: center; padding: 2px 4px; border-radius: 4px; background: rgba(255,255,255,.16); font-weight: 900; font-size: 11px; }
+.lrow .nm { flex: 1; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lrow .nm small { font-weight: 500; opacity: .65; margin-left: 4px; font-size: 11px; }
+.lrow .grades { display: flex; gap: 3px; }
+.lrow .mv { display: flex; flex-direction: column; gap: 2px; }
+.lrow .mv button { font-size: 9px; line-height: 1; padding: 2px 5px; border-radius: 4px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.1); color: #fff; cursor: pointer; }
+.lrow .mv button:hover { background: #ffd740; color: #000; }
+
+.rtabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 4px; }
+.rtab { font: inherit; font-size: 14px; font-weight: 800; padding: 8px 18px; border-radius: 9px; border: 1.5px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #cfe0ff; cursor: pointer; }
+.rtab:hover { background: rgba(255,255,255,.14); }
+.rtab.sel { background: linear-gradient(180deg, #ffd740, #ffab00); color: #111; border-color: #fff; }
+#bullpenList { max-height: 465px; overflow-y: auto; padding-right: 4px; }
+.roster-note { text-align: center; padding: 26px 12px; opacity: .78; font-size: 15px; }

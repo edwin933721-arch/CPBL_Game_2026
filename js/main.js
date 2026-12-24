@@ -69,8 +69,85 @@
   const TOD_ICONS = ['☀️', '🌅', '🌙'];
   let lastTime = 0;
 
+  // Custom pre-game lineups (cloned arrays; never mutate CPBL_TEAMS originals)
+  const customRosters = {}; // teamId -> { lineup: [...], bench: [...] }
+  let editingTeamIdx = null;
+  let selectedStarterIdx = null;
+
+  // In-game roster manager state
+  let rosterTab = 'lineup';
+  let inGameSelLineup = null;
+  let inGameSelBase = null;
+
+  // Power Pros batting feel state
+  let powerMode = false;
+  let shiftHeld = false;
+  let stealArmed = false;
+  let hitStop = 0;
+
   // keyboard movement for PCI
   const keys = {};
+
+  function gradeBadge(v) {
+    const gr = E.grade(v);
+    return `<span class="pp-badge" style="background:${gr.col}">${gr.g}</span>`;
+  }
+  function trajBadge(pow) {
+    const tr = E.trajectory(pow);
+    const arrows = ['', '→', '↗', '↗', '⬆'];
+    return `<span class="pp-traj">${I.t('trajLbl')} ${tr} ${arrows[tr]}</span>`;
+  }
+  function buildPitchCompassSVG(p, selType, size) {
+    const s = size || 84, cx = s / 2, cy = s / 2, maxR = s * 0.42;
+    const hand = p.throws === 'L' ? -1 : 1;
+    let svg = `<svg class="pitch-compass" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">`;
+    // Center cross axes
+    svg += `<line x1="${cx}" y1="6" x2="${cx}" y2="${s - 6}" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>`;
+    svg += `<line x1="6" y1="${cy}" x2="${s - 6}" y2="${cy}" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>`;
+    svg += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="#fff" opacity="0.8"/>`;
+    p.pitches.forEach(pt => {
+      const def = E.PITCHES[pt.type];
+      if (!def) return;
+      const lv = E.breakLevel(pt.r);
+      const isSel = selType && selType === pt.type;
+      if (E.FASTBALLS[pt.type] && pt.type === 'FF') {
+        svg += `<circle cx="${cx}" cy="${cy - (maxR * 0.32 * lv) / 7}" r="${isSel ? 5 : 3.2}" fill="${def.color}" opacity="${isSel ? 1 : 0.8}"/>`;
+        return;
+      }
+      const vx = def.bx * hand;
+      const vy = -def.by; // positive downward on SVG
+      const mag = Math.max(0.1, Math.hypot(vx, vy));
+      const nx = vx / mag, ny = vy / mag;
+      const len = 8 + (maxR - 8) * (lv / 7);
+      const ex = cx + nx * len, ey = cy + ny * len;
+      svg += `<line x1="${cx}" y1="${cy}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="${def.color}" stroke-width="${isSel ? 4.2 : 2.6}" stroke-linecap="round" opacity="${isSel ? 1 : 0.78}"/>`;
+      svg += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${isSel ? 4.2 : 2.8}" fill="${def.color}"/>`;
+      if (isSel) {
+        svg += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="7" fill="none" stroke="#ffd740" stroke-width="1.6"/>`;
+      }
+    });
+    svg += `</svg>`;
+    return svg;
+  }
+  function updateBatActionsUI() {
+    const bar = $('batActions');
+    if (!bar) return;
+    const show = game && game.isUserBatting() && ['bat_wait', 'windup', 'flight'].includes(state);
+    bar.classList.toggle('hidden', !show);
+    if (!show) return;
+    const pwrBtn = $('pwrToggleBtn');
+    const stBtn = $('stealBtn');
+    if (pwrBtn) {
+      pwrBtn.classList.toggle('active-pwr', powerMode || shiftHeld);
+      pwrBtn.textContent = I.t('powerSwingBtn');
+    }
+    if (stBtn) {
+      const can = !!game.canSteal();
+      stBtn.disabled = !can;
+      stBtn.classList.toggle('active-steal', stealArmed && can);
+      stBtn.textContent = I.t('stealBtn');
+    }
+  }
 
   // ------------------------------------------------------------------ scaling & coords
   function fitStage() {
@@ -98,7 +175,7 @@
 
   // ------------------------------------------------------------------ screen helpers
   function showScreen(id) {
-    ['title', 'setup', 'howto', 'pause', 'bullpen', 'final'].forEach(s => {
+    ['title', 'setup', 'howto', 'pause', 'bullpen', 'lineupModal', 'final'].forEach(s => {
       $(s).classList.toggle('hidden', s !== id);
     });
   }
@@ -147,9 +224,104 @@
     fill('homeGrid', homeIdx, awayIdx, i => { homeIdx = i; });
     fillSP('awaySP', TEAMS[awayIdx]);
     fillSP('homeSP', TEAMS[homeIdx]);
+    const aBtn = $('awayLineupBtn'), hBtn = $('homeLineupBtn');
+    if (aBtn) {
+      const has = !!customRosters[TEAMS[awayIdx].id];
+      aBtn.classList.toggle('customized', has);
+      aBtn.textContent = I.t(has ? 'editLineupCustom' : 'editLineup');
+    }
+    if (hBtn) {
+      const has = !!customRosters[TEAMS[homeIdx].id];
+      hBtn.classList.toggle('customized', has);
+      hBtn.textContent = I.t(has ? 'editLineupCustom' : 'editLineup');
+    }
     $('setupTitle').textContent = I.t(mode === 'watch' ? 'watchTitle' : 'setupTitle');
     $('diffLabel').classList.toggle('hidden', mode === 'watch');
     document.querySelectorAll('.you').forEach(el => el.classList.toggle('hidden', mode === 'watch'));
+  }
+
+  // ------------------------------------------------------------------ Pre-Game Lineup Editor
+  function getDraftRoster(teamDef) {
+    if (!customRosters[teamDef.id]) {
+      customRosters[teamDef.id] = {
+        lineup: teamDef.lineup.map(r => r.slice()),
+        bench: (teamDef.bench || []).map(r => r.slice()),
+      };
+    }
+    return customRosters[teamDef.id];
+  }
+  function openLineupEditor(teamIdx) {
+    editingTeamIdx = teamIdx;
+    selectedStarterIdx = null;
+    renderLineupModal();
+    showScreen('lineupModal');
+  }
+  function renderLineupModal() {
+    if (editingTeamIdx == null) return;
+    const teamDef = TEAMS[editingTeamIdx];
+    const draft = getDraftRoster(teamDef);
+    $('lineupTitle').textContent = `${I.tName(teamDef)} · ${I.t('editLineup')}`;
+    const pRowName = r => (I.lang === 'en' ? (r[1] || r[0]) : r[0]);
+    const pRowSub = r => (I.lang === 'en' ? r[0] : (r[1] || ''));
+    const sEl = $('lineupStarters');
+    sEl.innerHTML = draft.lineup.map((r, i) => `
+      <div class="lrow ${selectedStarterIdx === i ? 'sel' : ''}" data-sidx="${i}">
+        <span class="ord">${i + 1}</span>
+        <span class="pos">${r[2]}</span>
+        <span class="nm">${pRowName(r)}<small>${r[3]} · ${pRowSub(r)}</small></span>
+        <span class="grades">${trajBadge(r[5])}${gradeBadge(r[4])}${gradeBadge(r[5])}${gradeBadge(r[7])}${gradeBadge(r[8])}</span>
+        <span class="mv">
+          <button data-mv="${i}:-1" ${i === 0 ? 'disabled' : ''}>▲</button>
+          <button data-mv="${i}:1" ${i === 8 ? 'disabled' : ''}>▼</button>
+        </span>
+      </div>`).join('');
+    sEl.querySelectorAll('[data-sidx]').forEach(row => {
+      row.addEventListener('click', e => {
+        if (e.target.closest('[data-mv]')) return;
+        S.click();
+        selectedStarterIdx = +row.dataset.sidx;
+        renderLineupModal();
+      });
+    });
+    sEl.querySelectorAll('[data-mv]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const [idxS, dirS] = btn.dataset.mv.split(':');
+        const i = +idxS, j = i + (+dirS);
+        if (j < 0 || j >= draft.lineup.length) return;
+        const tmp = draft.lineup[i]; draft.lineup[i] = draft.lineup[j]; draft.lineup[j] = tmp;
+        if (selectedStarterIdx === i) selectedStarterIdx = j;
+        else if (selectedStarterIdx === j) selectedStarterIdx = i;
+        S.click();
+        renderLineupModal();
+      });
+    });
+
+    const bEl = $('lineupBench');
+    bEl.innerHTML = draft.bench.map((r, i) => `
+      <div class="lrow" data-bidx="${i}">
+        <span class="pos">${r[2]}</span>
+        <span class="nm">${pRowName(r)}<small>${r[3]} · ${pRowSub(r)}</small></span>
+        <span class="grades">${trajBadge(r[5])}${gradeBadge(r[4])}${gradeBadge(r[5])}${gradeBadge(r[7])}${gradeBadge(r[8])}</span>
+      </div>`).join('');
+    bEl.querySelectorAll('[data-bidx]').forEach(row => {
+      row.addEventListener('click', () => {
+        if (selectedStarterIdx == null) {
+          selectedStarterIdx = 0;
+        }
+        const bi = +row.dataset.bidx;
+        const st = draft.lineup[selectedStarterIdx];
+        const bn = draft.bench[bi];
+        const keptPos = st[2];
+        const bnPos = bn[2];
+        bn[2] = keptPos;
+        st[2] = bnPos;
+        draft.lineup[selectedStarterIdx] = bn;
+        draft.bench[bi] = st;
+        S.click();
+        renderLineupModal();
+      });
+    });
   }
 
   function fillSP(selId, teamDef) {
@@ -195,7 +367,19 @@
       const checked = document.querySelector('input[name="userSide"]:checked');
       userSide = checked ? +checked.value : 1;
     }
-    game = new E.Game(TEAMS[awayIdx], TEAMS[homeIdx], { innings, userSide, difficulty, awaySP, homeSP });
+    const awayDef = TEAMS[awayIdx], homeDef = TEAMS[homeIdx];
+    const awayDraft = customRosters[awayDef.id];
+    const homeDraft = customRosters[homeDef.id];
+    game = new E.Game(awayDef, homeDef, {
+      innings, userSide, difficulty, awaySP, homeSP,
+      awayLineup: awayDraft ? awayDraft.lineup.map(r => r.slice()) : null,
+      awayBench: awayDraft ? awayDraft.bench.map(r => r.slice()) : null,
+      homeLineup: homeDraft ? homeDraft.lineup.map(r => r.slice()) : null,
+      homeBench: homeDraft ? homeDraft.bench.map(r => r.slice()) : null,
+    });
+    stealArmed = false;
+    powerMode = false;
+    hitStop = 0;
     pausedFrom = null;
     pitchMarks = [];
     lastEv = null;
@@ -260,7 +444,9 @@
     activePlay = null;
     pciSwingType = 'normal';
     targetLocked = false;
+    stealArmed = false;
     updateHud();
+    updateBatActionsUI();
 
     if (game.isUserPitching()) {
       const ps = game.pitcher.pitches;
@@ -359,13 +545,14 @@
     if (!game || !game.isUserBatting()) return;
     if (state !== 'flight' && !(state === 'windup' && pitcherPhase > 0.72)) return;
     if (swingTaken) return;
+    const effType = (type === 'normal' && (powerMode || shiftHeld)) ? 'power' : type;
     swingTaken = true;
-    pciSwingType = type;
+    pciSwingType = effType;
     swingAnim = 0;
-    S.whoosh(type === 'power');
+    S.whoosh(effType === 'power');
     const win = E.DIFF[game.opt.difficulty].win;
     const tn = (flightU - 1.0) / (0.20 * win);
-    const contact = game.userContact(curPitch, pci, tn, type);
+    const contact = game.userContact(curPitch, pci, tn, effType);
     swingPendingResult = { contact, swung: true, tn };
     // If very close to plate, resolve immediately for crisp feedback
     if (flightU >= 0.88) {
@@ -391,10 +578,13 @@
     updateHud();
 
     if (ev.type === 'inplay') {
+      stealArmed = false;
+      updateBatActionsUI();
       const pwr = E.clamp((ev.bb.ev - 45) / 65, 0.25, 1);
       S.crack(pwr, false);
       camShake = ev.kind === 'HR' ? 16 : (ev.hit ? 7 : 3);
       flash = { x: curPitch.loc.x, y: curPitch.loc.y, a: 1 };
+      if (ev.kind === 'HR' || ev.bb.ev >= 96) hitStop = 0.075;
       activePlay = ev;
       fieldT = 0;
       catchSoundPlayed = false;
@@ -436,6 +626,34 @@
       if (ev.type === 'k') { S.strikeout(); camShake = 6; }
       else if (ev.type === 'walk') S.walk();
     }
+
+    // Check armed base steal on non-foul, non-walk, non-3rd-out pitches!
+    if (stealArmed && ev.type !== 'foul' && ev.type !== 'walk' && !(ev.type === 'k' && ev.halfOver)) {
+      stealArmed = false;
+      const stEv = game.attemptSteal(curPitch);
+      updateBatActionsUI();
+      if (stEv) {
+        activePlay = stEv;
+        fieldT = 0;
+        catchSoundPlayed = false;
+        state = 'field';
+        timer = stEv.anim.dur;
+        if (stEv.safe) S.cheer(0.45, 2.0); else S.groan();
+        const kPrefix = ev.type === 'k' ? (I.lang === 'zh' ? '三振＋' : 'K + ') : '';
+        showMsg(kPrefix + I.t('playText', stEv), I.lang === 'zh' ? stEv.text : stEv.zh, false, stEv.safe ? 'hit' : 'k', 0);
+        setHint(I.t('skipHint'));
+        updateHud();
+        nextAction = () => {
+          if (game.over) showFinal();
+          else if (stEv.halfOver || ev.halfOver) { game.finishHalf(); updateHud(); if (game.over) showFinal(); else beginHalf(); }
+          else if (ev.pa) beginPA();
+          else preparePitch();
+        };
+        return;
+      }
+    }
+    stealArmed = false;
+    updateBatActionsUI();
 
     let sub = I.lang === 'zh' ? ev.text : ev.zh;
     if (swung && contact && contact.miss && contact.reason && game.isUserBatting()) {
@@ -493,6 +711,7 @@
     updateBatterCard();
     updatePitcherCard();
     renderPitchInfo();
+    updateBatActionsUI();
     // dynamic crowd excitement based on runners, late innings, and 2 strikes
     const runnersN = game.bases.filter(Boolean).length;
     const late = game.inning >= game.opt.innings - 1 ? 0.3 : 0;
@@ -503,6 +722,9 @@
   function statBar(label, val, col) {
     return `<span>${label}</span><div class="bar"><i style="width:${E.clamp(val, 5, 100)}%;background:${col}"></i></div><span>${Math.round(val)}</span>`;
   }
+  function statBarPP(label, val, col) {
+    return `<span>${label}</span>${gradeBadge(val)}<div class="bar"><i style="width:${E.clamp(val, 5, 100)}%;background:${col}"></i></div><span>${Math.round(val)}</span>`;
+  }
 
   function updateBatterCard() {
     if (!game) return;
@@ -512,17 +734,18 @@
     const bs = I.t('batsMap')[b.bats] || b.bats;
     const sub = I.pSub(b);
     card.innerHTML = `
-      <div class="role">${I.t('batterRole')} · ${b.pos} · ${bs} · ${I.tShort(t)}</div>
+      <div class="role">${I.t('batterRole')} · ${b.pos} · ${bs} · ${I.tShort(t)} ${trajBadge(b.pow)}</div>
       <div class="nm">${I.pName(b)}</div>
       ${sub ? `<div class="en">${sub}</div>` : ''}
       <div class="line">${I.t('statLineH', b.g)}</div>
-      <div class="bars">
-        ${statBar(I.t('statCON'), b.con, '#4fc3f7')}
-        ${statBar(I.t('statPOW'), b.pow, '#ff7043')}
-        ${statBar(I.t('statEYE'), b.eye, '#aed581')}
-        ${statBar(I.t('statSPD'), b.spd, '#ffd54f')}
+      <div class="bars pp">
+        ${statBarPP(I.t('statCON'), b.con, '#4fc3f7')}
+        ${statBarPP(I.t('statPOW'), b.pow, '#ff7043')}
+        ${statBarPP(I.t('statEYE'), b.eye, '#aed581')}
+        ${statBarPP(I.t('statSPD'), b.spd, '#ffd54f')}
+        ${statBarPP(I.t('statFLD'), b.fld, '#ce93d8')}
       </div>
-      <div class="en" style="margin-top:5px">${I.t('onDeck')}: ${I.pName(deck)}</div>
+      <div class="en" style="margin-top:4px">${I.t('onDeck')}: ${I.pName(deck)}</div>
     `;
   }
 
@@ -537,16 +760,21 @@
     const sub = I.pSub(p);
     const chips = p.pitches.map(pt => {
       const def = E.PITCHES[pt.type];
-      return `<span><i class="dot" style="background:${def.color}"></i> ${I.pitchName(pt.type)} ${pt.r}</span>`;
+      return `<span><i class="dot" style="background:${def.color}"></i> ${I.pitchName(pt.type)} Lv.${E.breakLevel(pt.r)}</span>`;
     }).join('');
     card.innerHTML = `
-      <div class="role">${I.t('pitcherRole')} · ${I.t('role' + p.role)} · ${th} · ${I.tShort(t)}</div>
+      <div class="role">${I.t('pitcherRole')} · ${I.t('role' + p.role)} · ${th} · ${p.velo} km/h</div>
       <div class="nm">${I.pName(p)}</div>
       ${sub ? `<div class="en">${sub}</div>` : ''}
       <div class="line">${I.t('statLineP', p.g, ip)}</div>
-      <div class="bars">
-        ${statBar(I.t('energy'), p.energy, enCol)}
-        ${statBar(I.t('statCTRL'), p.ctrl, '#80cbc4')}
+      <div class="pitch-compass-wrap">
+        ${buildPitchCompassSVG(p, game.isUserPitching() ? curPitchType : null, 72)}
+        <div style="flex:1">
+          <div class="bars pp" style="grid-template-columns:28px 18px 1fr 20px">
+            ${statBarPP(I.t('energy'), p.energy, enCol)}
+            ${statBarPP(I.t('statCTRL'), p.ctrl, '#80cbc4')}
+          </div>
+        </div>
       </div>
       <div class="pitches-mini">${chips}</div>
     `;
@@ -556,14 +784,14 @@
     if (!game) return;
     const p = game.pitcher;
     const el = $('pitchPanel');
-    let h = `<h4>${I.t('choosePitch')}</h4>`;
+    let h = `<h4>${I.t('choosePitch')}</h4><div class="pitch-compass-wrap" style="margin-bottom:6px">${buildPitchCompassSVG(p, curPitchType, 88)}</div>`;
     p.pitches.forEach((pt, i) => {
       const def = E.PITCHES[pt.type];
       const kmh = Math.round(p.velo * def.speed);
       h += `<button class="pbtn ${curPitchType === pt.type ? 'sel' : ''}" data-type="${pt.type}">
         <span class="k">${i + 1}</span>
         <span class="dot" style="background:${def.color}"></span>
-        <span class="pn">${I.pitchName(pt.type)}<small>${I.pitchSub(pt.type)}</small></span>
+        <span class="pn">${I.pitchName(pt.type)}<small>${I.pitchSub(pt.type)} · Lv.${E.breakLevel(pt.r)}</small></span>
         <span class="pr">${kmh} ${I.t('pitchSpeedUnit')}<br/>${pt.r}</span>
       </button>`;
     });
@@ -574,6 +802,7 @@
         S.click();
         curPitchType = btn.dataset.type;
         renderPitchPanel();
+        updatePitcherCard();
       });
     });
   }
@@ -676,52 +905,140 @@
     showScreen(null);
   }
 
-  function openBullpen() {
+  function openBullpen(tabOverride) {
     if (!game) return;
+    if (!pausedFrom && state !== 'menu' && state !== 'final') pausedFrom = state;
+    if (tabOverride) rosterTab = tabOverride;
+    else if (!tabOverride && $('bullpen').classList.contains('hidden')) {
+      rosterTab = game.isUserPitching() ? 'bullpen' : 'lineup';
+    }
+    const uSide = userSide != null ? userSide : game.bat.side;
+    const t = game.teams[uSide];
+    if (inGameSelLineup == null) inGameSelLineup = t.order % 9;
+    document.querySelectorAll('.rtab').forEach(tb => {
+      tb.classList.toggle('sel', tb.dataset.tab === rosterTab);
+    });
+    $('rosterTitle').textContent = `${I.tName(t)} · ${I.t('rosterTitle')}`;
     const el = $('bullpenList');
-    const fldSide = userSide != null ? userSide : game.fld.side;
-    const t = game.teams[fldSide];
-    const cur = t.pitcher;
-    const avail = t.bullpen.concat(t.rotation).filter(x => !t.usedPitchers.includes(x));
-    let h = `<div class="bp-row" style="opacity:.75;cursor:default">
-      <div class="nm">${I.pName(cur)} (${I.t('currentPitcher')})</div>
-      <div>${I.t('role' + cur.role)} · ${I.t('throwsMap')[cur.throws]}</div>
-      <div class="bar"><i style="width:${cur.energy}%;background:${cur.energy > 50 ? '#69f0ae' : cur.energy > 25 ? '#ffd740' : '#ff5252'}"></i></div>
-      <div>${cur.g.pitches} ${I.t('pitchesCount')}</div>
-    </div>`;
-    if (!avail.length) {
-      h += `<div style="text-align:center;padding:16px;opacity:.7">${I.t('bullpenEmpty')}</div>`;
-    } else {
-      avail.forEach((p, idx) => {
-        const sub = I.pSub(p);
-        h += `<div class="bp-row" data-idx="${idx}">
-          <div class="nm">${I.pName(p)}${sub ? `<div style="font-size:11px;font-weight:400;opacity:.7">${sub}</div>` : ''}</div>
-          <div>${I.t('role' + p.role)} · ${I.t('throwsMap')[p.throws]} · ${p.velo} km/h</div>
-          <div class="bar"><i style="width:100%;background:#69f0ae"></i></div>
-          <div>${I.t('statCTRL')} ${p.ctrl}</div>
+
+    if (rosterTab === 'lineup') {
+      const curIdx = t.order % 9;
+      const nextIdx = (t.order + 1) % 9;
+      const leftHtml = t.lineup.map((p, i) => {
+        const tag = (game.bat === t && i === curIdx) ? ` <span class="pp-traj">${I.t('nowBattingTag')}</span>` :
+                    ((game.bat === t && i === nextIdx) ? ` <span class="pp-traj" style="opacity:.75">${I.t('onDeckTag')}</span>` : '');
+        return `<div class="lrow ${inGameSelLineup === i ? 'sel' : ''} ${game.bat === t && i === curIdx ? 'now' : ''}" data-li="${i}">
+          <span class="ord">${i + 1}</span>
+          <span class="pos">${p.pos}</span>
+          <span class="nm">${I.pName(p)}${tag}<small>${p.g.h}-${p.g.ab}</small></span>
+          <span class="grades">${trajBadge(p.pow)}${gradeBadge(p.con)}${gradeBadge(p.pow)}${gradeBadge(p.spd)}</span>
         </div>`;
+      }).join('');
+      const rightHtml = t.bench.length ? t.bench.map((p, bi) => `
+        <div class="lrow" data-bi="${bi}">
+          <span class="pos">${p.pos}</span>
+          <span class="nm">${I.pName(p)}<small>${I.t('batsMap')[p.bats] || p.bats}</small></span>
+          <span class="grades">${trajBadge(p.pow)}${gradeBadge(p.con)}${gradeBadge(p.pow)}${gradeBadge(p.spd)}</span>
+        </div>`).join('') : `<div class="roster-note">${I.t('noBenchLeft')}</div>`;
+      el.innerHTML = `<div class="lineup-tip">${I.t('swapHintBench')}</div><div class="lineup-cols"><div>${leftHtml}</div><div>${rightHtml}</div></div>`;
+      el.querySelectorAll('[data-li]').forEach(row => {
+        row.addEventListener('click', () => { S.click(); inGameSelLineup = +row.dataset.li; openBullpen('lineup'); });
+      });
+      el.querySelectorAll('[data-bi]').forEach(row => {
+        row.addEventListener('click', () => {
+          const bi = +row.dataset.bi;
+          const li = inGameSelLineup != null ? inGameSelLineup : curIdx;
+          const res = game.subHitter(uSide, li, bi);
+          if (!res) return;
+          S.click();
+          const isPH = game.bat === t && li === curIdx;
+          pausedFrom = null;
+          updateHud();
+          showScreen(null);
+          showBanner(isPH ? I.t('pinchHitBanner', I.pName(res.out), I.pName(res.in)) : I.t('subBanner', res.pos, I.pName(res.out), I.pName(res.in)), I.pSub(res.in) || '', 1.5, () => preparePitch());
+        });
+      });
+    } else if (rosterTab === 'pinchrun') {
+      const runners = [0, 1, 2].filter(b => game.bat === t && game.bases[b]);
+      if (!runners.length) {
+        el.innerHTML = `<div class="roster-note">${I.t('noRunnersBase')}</div>`;
+      } else {
+        if (inGameSelBase == null || !runners.includes(inGameSelBase)) inGameSelBase = runners[0];
+        const leftHtml = runners.map(b => {
+          const r = game.bases[b];
+          return `<div class="lrow ${inGameSelBase === b ? 'sel' : ''}" data-base="${b}">
+            <span class="pos">${b + 1}B</span>
+            <span class="nm">${I.pName(r)}<small>${I.t('baseRunLabel', b + 1)}</small></span>
+            <span class="grades">${I.t('statSPD')} ${gradeBadge(r.spd)} <b>${r.spd}</b></span>
+          </div>`;
+        }).join('');
+        const rightHtml = t.bench.length ? t.bench.map((p, bi) => `
+          <div class="lrow" data-pr="${bi}">
+            <span class="pos">${p.pos}</span>
+            <span class="nm">${I.pName(p)}<small>${I.t('statSPD')} ${p.spd}</small></span>
+            <span class="grades">${gradeBadge(p.spd)}</span>
+          </div>`).join('') : `<div class="roster-note">${I.t('noBenchLeft')}</div>`;
+        el.innerHTML = `<div class="lineup-tip">${I.t('swapHintBase')}</div><div class="lineup-cols"><div>${leftHtml}</div><div>${rightHtml}</div></div>`;
+        el.querySelectorAll('[data-base]').forEach(row => {
+          row.addEventListener('click', () => { S.click(); inGameSelBase = +row.dataset.base; openBullpen('pinchrun'); });
+        });
+        el.querySelectorAll('[data-pr]').forEach(row => {
+          row.addEventListener('click', () => {
+            const bi = +row.dataset.pr;
+            const res = game.pinchRun(uSide, inGameSelBase, bi);
+            if (!res) return;
+            S.click();
+            pausedFrom = null;
+            updateHud();
+            showScreen(null);
+            showBanner(I.t('pinchRunBanner', res.base, I.pName(res.out), I.pName(res.in)), I.pSub(res.in) || '', 1.5, () => preparePitch());
+          });
+        });
+      }
+    } else {
+      const cur = t.pitcher;
+      const avail = t.bullpen.concat(t.rotation).filter(x => !t.usedPitchers.includes(x));
+      const pChips = p => p.pitches.map(pt => `<span><i class="dot" style="background:${E.PITCHES[pt.type].color}"></i> ${pt.type} Lv.${E.breakLevel(pt.r)}</span>`).join('');
+      let h = `<div class="bp-row" style="opacity:.8;cursor:default">
+        <div class="nm">${I.pName(cur)}<div style="font-size:11px;opacity:.7">${I.t('currentPitcher')} · ${cur.g.pitches} ${I.t('pitchesCount')}</div></div>
+        <div>${I.t('role' + cur.role)} · ${I.t('throwsMap')[cur.throws]} · ${cur.velo}</div>
+        <div class="bar"><i style="width:${cur.energy}%;background:${cur.energy > 50 ? '#69f0ae' : cur.energy > 25 ? '#ffd740' : '#ff5252'}"></i></div>
+        <div class="bp-pitches">${pChips(cur)}</div>
+      </div>`;
+      if (!avail.length) {
+        h += `<div class="roster-note">${I.t('bullpenEmpty')}</div>`;
+      } else {
+        avail.forEach((p, idx) => {
+          const sub = I.pSub(p);
+          h += `<div class="bp-row" data-idx="${idx}">
+            <div class="nm">${I.pName(p)}${sub ? `<div style="font-size:11px;font-weight:400;opacity:.7">${sub}</div>` : ''}</div>
+            <div>${I.t('role' + p.role)} · ${I.t('throwsMap')[p.throws]} · ${p.velo}</div>
+            <div class="bar"><i style="width:100%;background:#69f0ae"></i></div>
+            <div>${I.t('statCTRL')} ${gradeBadge(p.ctrl)}</div>
+            <div class="bp-pitches">${pChips(p)}</div>
+          </div>`;
+        });
+      }
+      el.innerHTML = h;
+      el.querySelectorAll('[data-idx]').forEach(row => {
+        row.addEventListener('click', () => {
+          const np = avail[+row.dataset.idx];
+          game.subPitcher(uSide, np);
+          S.click();
+          updateHud();
+          showScreen(null);
+          const prev = pausedFrom;
+          pausedFrom = null;
+          if (game.fld === t) {
+            showBanner(I.t('pitchChange', I.pName(np)), I.pSub(np) || I.tName(t), 1.5, () => {
+              preparePitch();
+            });
+          } else {
+            state = prev || state;
+          }
+        });
       });
     }
-    el.innerHTML = h;
-    el.querySelectorAll('[data-idx]').forEach(row => {
-      row.addEventListener('click', () => {
-        const np = avail[+row.dataset.idx];
-        t.pitcher = np;
-        if (!t.usedPitchers.includes(np)) t.usedPitchers.push(np);
-        S.click();
-        updateHud();
-        showScreen(null);
-        const prev = pausedFrom;
-        pausedFrom = null;
-        if (game.fld === t) {
-          showBanner(I.t('pitchChange', I.pName(np)), I.pSub(np) || I.tName(t), 1.5, () => {
-            preparePitch();
-          });
-        } else {
-          state = prev || state;
-        }
-      });
-    });
     showScreen('bullpen');
   }
 
@@ -801,6 +1118,7 @@
 
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
+    shiftHeld = !!e.shiftKey;
     if (e.code === 'KeyL') {
       I.toggle();
       return;
@@ -820,8 +1138,18 @@
       cycleTimeOfDay();
       return;
     }
+    if (e.code === 'KeyR' && game && state !== 'menu' && state !== 'final') {
+      if (!$('bullpen').classList.contains('hidden')) {
+        resumeGame();
+      } else {
+        S.init(); S.click();
+        openRosterFromGame();
+      }
+      return;
+    }
     if (e.code === 'Escape') {
-      if (!$('bullpen').classList.contains('hidden')) showScreen('pause');
+      if (!$('lineupModal').classList.contains('hidden')) { showScreen('setup'); renderSetupGrids(); }
+      else if (!$('bullpen').classList.contains('hidden')) showScreen('pause');
       else if (state !== 'menu' && state !== 'final') togglePause();
       return;
     }
@@ -841,6 +1169,7 @@
           S.click();
           curPitchType = ps[idx].type;
           renderPitchPanel();
+          updatePitcherCard();
         }
       } else if (e.code === 'Space') {
         e.preventDefault();
@@ -854,9 +1183,19 @@
       return;
     }
     if (game && game.isUserBatting()) {
-      if (e.code === 'Space') {
+      if (e.code === 'KeyQ') {
+        powerMode = !powerMode;
+        S.click();
+        updateBatActionsUI();
+      } else if (e.code === 'KeyG') {
+        if (game.canSteal()) {
+          stealArmed = !stealArmed;
+          S.click();
+          updateBatActionsUI();
+        }
+      } else if (e.code === 'Space') {
         e.preventDefault();
-        userSwing(e.shiftKey ? 'power' : 'normal');
+        userSwing((e.shiftKey || powerMode) ? 'power' : 'normal');
       } else if (e.code === 'KeyB') {
         userSwing('bunt');
       }
@@ -865,6 +1204,8 @@
 
   window.addEventListener('keyup', e => {
     keys[e.code] = false;
+    shiftHeld = !!e.shiftKey;
+    if (game && game.isUserBatting()) updateBatActionsUI();
   });
 
   function cycleTimeOfDay() {
@@ -898,7 +1239,26 @@
   document.querySelectorAll('.lang-toggle').forEach(btn => {
     btn.addEventListener('click', () => { S.init(); S.click(); I.toggle(); });
   });
+  function openRosterFromGame() {
+    if (!game) return;
+    inGameSelLineup = null;
+    inGameSelBase = null;
+    openBullpen();
+  }
   $('startBtn').addEventListener('click', startNewGame);
+  if ($('awayLineupBtn')) $('awayLineupBtn').addEventListener('click', () => { S.init(); S.click(); openLineupEditor(awayIdx); });
+  if ($('homeLineupBtn')) $('homeLineupBtn').addEventListener('click', () => { S.init(); S.click(); openLineupEditor(homeIdx); });
+  if ($('lineupDoneBtn')) $('lineupDoneBtn').addEventListener('click', () => { S.click(); showScreen('setup'); renderSetupGrids(); });
+  if ($('lineupResetBtn')) $('lineupResetBtn').addEventListener('click', () => {
+    if (editingTeamIdx != null) delete customRosters[TEAMS[editingTeamIdx].id];
+    S.click(); renderLineupModal();
+  });
+  document.querySelectorAll('.rtab').forEach(tb => {
+    tb.addEventListener('click', () => { S.click(); openBullpen(tb.dataset.tab); });
+  });
+  if ($('rosterBtn')) $('rosterBtn').addEventListener('click', () => { S.init(); S.click(); openRosterFromGame(); });
+  if ($('pwrToggleBtn')) $('pwrToggleBtn').addEventListener('click', e => { e.stopPropagation(); S.init(); S.click(); powerMode = !powerMode; updateBatActionsUI(); });
+  if ($('stealBtn')) $('stealBtn').addEventListener('click', e => { e.stopPropagation(); S.init(); if (game && game.canSteal()) { stealArmed = !stealArmed; S.click(); updateBatActionsUI(); } });
   if ($('todBtn')) $('todBtn').addEventListener('click', () => { S.init(); cycleTimeOfDay(); });
   $('drumBtn').addEventListener('click', toggleDrums);
   $('muteBtn').addEventListener('click', () => {
@@ -920,6 +1280,7 @@
   I.onChange(() => {
     renderTeamStrip();
     if (!$('setup').classList.contains('hidden')) renderSetupGrids();
+    if (!$('lineupModal').classList.contains('hidden')) renderLineupModal();
     if (game) {
       updateHud();
       if (state === 'pitch_aim' || state === 'pitch_meter') renderPitchPanel();
@@ -945,6 +1306,7 @@
   // ------------------------------------------------------------------ update & draw loop
   function step(dt) {
     if (pausedFrom || state === 'menu' || state === 'final') return;
+    if (hitStop > 0) { hitStop = Math.max(0, hitStop - dt); return; }
 
     // keyboard PCI movement when batting
     if (game && game.isUserBatting() && ['bat_wait', 'windup', 'flight'].includes(state)) {
@@ -1066,7 +1428,7 @@
       };
       if (active3D) {
         active3D.drawField(stField);
-        ctx.clearRect(0, 0, R.W, R.H);
+        R.drawOverlay(ctx, { ...stField, mode: 'field' });
       } else {
         R.drawField(ctx, stField);
       }
@@ -1076,6 +1438,22 @@
     const isPitching = game.isUserPitching();
     const showPci = isBatting && ['bat_wait', 'windup', 'flight'].includes(state);
     const showTarget = isPitching && (state === 'pitch_aim' || state === 'pitch_meter');
+    const effPower = showPci && (powerMode || shiftHeld);
+    // Power Pros pitch landing prediction ring (earlier/clearer on Rookie/Veteran)
+    let landingRing = null;
+    if (isBatting && state === 'flight' && curPitch) {
+      const revealMap = { rookie: 0.06, veteran: 0.18, allstar: 0.40, legend: 0.62 };
+      const revU = revealMap[game.opt.difficulty] != null ? revealMap[game.opt.difficulty] : 0.2;
+      if (flightU >= revU && flightU <= 1.18) {
+        landingRing = {
+          x: curPitch.loc.x,
+          y: curPitch.loc.y,
+          u: flightU,
+          alpha: E.clamp((flightU - revU) / 0.16, 0, 1),
+          color: E.PITCHES[curPitch.type]?.color || '#ffffff',
+        };
+      }
+    }
     const stCatch = {
       game,
       mode: 'catcher',
@@ -1090,7 +1468,12 @@
       shake: camShake,
       swing: swingAnim,
       pci: showPci ? pci : null,
-      pciSize: showPci ? game.pciSize(pciSwingType) : null,
+      pciSize: showPci ? game.pciSize(effPower ? 'power' : pciSwingType) : null,
+      powerMode: effPower,
+      pwrLabel: I.t('pwrCursorLabel'),
+      stealArmed,
+      stealLabel: I.t('stealArmedLabel'),
+      landingRing,
       target: showTarget ? curTarget : null,
       targetColor: E.PITCHES[curPitchType]?.color || '#ffd740',
       targetLocked,

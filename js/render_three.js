@@ -412,7 +412,7 @@
   }
 
   // ------------------------------------------------------------ sculpted articulated PBR humanoids
-  function makeHumanRig(THREE, colorHex, color2Hex, isBatter) {
+  function makeHumanRig(THREE, colorHex, color2Hex, isBatter, isFielder) {
     const g = new THREE.Group();
     const mJersey = new THREE.MeshStandardMaterial({ roughness: 0.68, metalness: 0.04 });
     const mAccent = new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0.22 });
@@ -426,6 +426,7 @@
     setHexLin(mJersey.color, colorHex);
     setHexLin(mAccent.color, color2Hex);
 
+    const fwdZ = (isBatter || isFielder) ? 1 : -1;
     const cast = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
     const mkCyl = (rt, rb, h, mat) => cast(new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 14), mat));
     const mkSph = (r, mat) => cast(new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), mat));
@@ -435,20 +436,22 @@
     const belt = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.69, 0.67, 0.24, 16), mAccent)); belt.scale.set(1.08, 1, 0.82); belt.position.y = 3.16; g.add(belt);
     const torso = mkCyl(0.80, 0.66, 1.95, mJersey); torso.scale.set(1.06, 1, 0.76); torso.position.y = 4.10; g.add(torso);
     const chest = mkSph(0.76, mJersey); chest.scale.set(1.24, 0.56, 0.76); chest.position.y = 4.92; g.add(chest);
+    const collar = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.16, 12), mAccent)); collar.position.y = 5.10; g.add(collar);
 
     // Head + snug helmet/cap (no gap!)
     const neck = mkCyl(0.24, 0.26, 0.42, mSkin); neck.position.y = 5.26; g.add(neck);
     const head = mkSph(0.44, mSkin); head.position.y = 5.66; g.add(head);
     const cap = mkSph(0.48, mAccent); cap.position.set(0, 5.74, 0); g.add(cap);
     const brim = cast(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.44), mAccent));
-    brim.position.set(0, 5.72, isBatter ? 0.36 : -0.42); g.add(brim);
+    brim.position.set(0, 5.72, fwdZ * 0.40); g.add(brim);
 
-    // Legs & cleats on hip pivots so pitchers kick legs and fielders/runners truly sprint!
+    // Legs, stirrup socks & cleats on hip pivots so pitchers kick legs and fielders/runners truly sprint!
     const makeLeg = (sx) => {
       const lp = new THREE.Group();
       lp.position.set(sx * 0.44, 2.95, 0);
-      const leg = mkCyl(0.36, 0.25, 2.82, mPants); leg.position.y = -1.42; lp.add(leg);
-      const cleat = mkSph(0.27, mCleat); cleat.scale.set(1.0, 0.65, 1.45); cleat.position.set(0, -2.8, isBatter ? 0.1 : -0.1); lp.add(cleat);
+      const leg = mkCyl(0.36, 0.26, 1.85, mPants); leg.position.y = -0.92; lp.add(leg);
+      const sock = mkCyl(0.26, 0.22, 0.98, mAccent); sock.position.y = -2.30; lp.add(sock);
+      const cleat = mkSph(0.27, mCleat); cleat.scale.set(1.0, 0.65, 1.45); cleat.position.set(0, -2.8, fwdZ * 0.1); lp.add(cleat);
       g.add(lp);
       return lp;
     };
@@ -468,8 +471,8 @@
       g.add(pivot);
       return pivot;
     };
-    const lArmPivot = makeArm(-1, false);
-    const rArmPivot = makeArm(1, !isBatter);
+    const lArmPivot = makeArm(-1, isFielder ? true : false);
+    const rArmPivot = makeArm(1, (!isBatter && !isFielder));
 
     let batPivot = null;
     if (isBatter) {
@@ -759,11 +762,11 @@
       RT.batter = makeHumanRig(THREE, '#F37021', '#0F4D3A', true);
       RT.batter.position.set(tx(-3.05), 0, 0.65); scene.add(RT.batter);
 
-      // Fielder / runner pool
+      // Fielder / runner pool (upgraded with stirrups, gloves & +Z forward facing!)
       RT.fieldPool = [];
-      for (let i = 0; i < 16; i++) {
-        const rig = makeHumanRig(THREE, '#ffffff', '#222222', false);
-        rig.scale.set(1.28, 1.28, 1.28); rig.visible = false;
+      for (let i = 0; i < 18; i++) {
+        const rig = makeHumanRig(THREE, '#ffffff', '#222222', false, true);
+        rig.scale.set(1.38, 1.38, 1.38); rig.visible = false;
         scene.add(rig); RT.fieldPool.push(rig);
       }
 
@@ -1337,6 +1340,15 @@
               attachBatToHand(model);
             });
           }
+          // Optional extra Mixamo mocap clips for fielders (zero 404 when omitted)
+          ['fielderRun', 'fielderThrow', 'fielderCatch'].forEach(slot => {
+            if (man[slot]) {
+              loadModelAuto(man[slot], (model, anims) => {
+                RT.extraClips = RT.extraClips || {};
+                RT.extraClips[slot] = { model, anims };
+              });
+            }
+          });
         }).catch(() => {});
       }
 
@@ -1417,8 +1429,59 @@
     RT.camera.lookAt(0, 2.6, 60);
 
     updateJumboTex(g, st.radarKmh);
-    RT.fieldPool.forEach(r => { r.visible = false; });
     RT.landRing.visible = false;
+    let poolIdx = 0;
+    if (g) {
+      // Live visible 3D infielders & outfielders with pre-pitch ready-step creep!
+      const ph = st.pitcherPhase || 0;
+      const creep = ph > 0.15 ? Math.sin(Math.min(1, (ph - 0.15) / 0.7) * Math.PI * 0.5) * 2.8 : 0;
+      const readyHop = ph > 0.65 && ph < 0.88 ? Math.sin(((ph - 0.65) / 0.23) * Math.PI) * 0.45 : 0;
+      const viewPos = ['1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
+      viewPos.forEach((pos, idx) => {
+        const rig = RT.fieldPool[poolIdx++]; if (!rig) return;
+        const baseP = E.defPos(pos);
+        const dist = Math.max(1, Math.hypot(baseP.x, baseP.z));
+        const cx = baseP.x - (baseP.x / dist) * creep;
+        const cz = baseP.z - (baseP.z / dist) * creep;
+        applyTeamColors(rig, g.fld);
+        rig.position.set(tx(cx), readyHop, cz);
+        rig.rotation.set(0.14, Math.atan2(-tx(cx), -cz), 0);
+        const u = rig.userData;
+        if (u && u.lLegPivot) {
+          const bounce = Math.sin(swayT * 4.5 + idx * 1.1) * 0.08;
+          u.lLegPivot.rotation.x = -0.18 + bounce; u.rLegPivot.rotation.x = 0.12 - bounce;
+          u.lArmPivot.rotation.set(-0.55 - bounce * 0.5, 0, -0.15);
+          u.rArmPivot.rotation.set(-0.45 + bounce * 0.5, 0, 0.15);
+        }
+        rig.visible = true;
+      });
+      // Live visible baserunners on 1B / 2B / 3B taking realistic leads (wider if stealing!)
+      const stealLead = st.stealArmed ? (ph > 0.65 ? 10 + (ph - 0.65) * 45 : 10) : 4.5;
+      const leadCoords = [
+        [E.BASES[1].x - stealLead * 0.55, E.BASES[1].z + stealLead * 0.55],
+        [E.BASES[2].x - stealLead * 0.62, E.BASES[2].z - stealLead * 0.45],
+        [E.BASES[3].x + stealLead * 0.55, E.BASES[3].z - stealLead * 0.55],
+      ];
+      for (let b = 0; b < 3; b++) {
+        if (!g.bases[b]) continue;
+        const rig = RT.fieldPool[poolIdx++]; if (!rig) break;
+        const [rx, rz] = leadCoords[b];
+        const breaking = st.stealArmed && ph > 0.68;
+        applyTeamColors(rig, g.bat);
+        rig.position.set(tx(rx), breaking ? Math.abs(Math.sin(swayT * 18)) * 0.4 : 0, rz);
+        const nextB = E.BASES[(b + 2) % 4];
+        rig.rotation.set(breaking ? 0.24 : 0.12, breaking ? Math.atan2(tx(nextB.x) - tx(rx), nextB.z - rz) : Math.atan2(-tx(rx), -rz), 0);
+        const u = rig.userData;
+        if (u && u.lLegPivot) {
+          const s = breaking ? Math.sin(swayT * 18) * 1.0 : Math.sin(swayT * 5.2 + b) * 0.16;
+          u.lLegPivot.rotation.x = s; u.rLegPivot.rotation.x = -s;
+          u.lArmPivot.rotation.set(breaking ? -s * 0.9 : -0.35, 0, 0);
+          u.rArmPivot.rotation.set(breaking ? s * 0.9 : -0.35, 0, 0);
+        }
+        rig.visible = true;
+      }
+    }
+    for (; poolIdx < RT.fieldPool.length; poolIdx++) RT.fieldPool[poolIdx].visible = false;
 
     if (g) {
       const hand = g.pitcher.throws === 'L' ? -1 : 1;
@@ -1564,11 +1627,17 @@
 
   RT.drawField = function (st) {
     if (!RT.ready) return;
+    const swayT = performance.now() * 0.001;
+    if (RT.skyDome && RT.skyDome.userData.uniforms) RT.skyDome.userData.uniforms.uTime.value = swayT;
+    if (RT.tRibbon) RT.tRibbon.offset.x = (swayT * 0.045) % 1;
+    if (RT.flags) RT.flags.forEach((f, i) => { f.rotation.y = Math.sin(swayT * 3.8 + i) * 0.25; });
+    if (RT.horizon && RT.horizon.userData.beacon) RT.horizon.userData.beacon.visible = Math.sin(swayT * 3.5) > -0.2;
+
     const play = st.play, anim = play.anim, t = st.t, b = ballAt(anim, t), isHR = play.kind === 'HR';
     RT.camera.fov = (2 * Math.atan(H / (2 * (isHR ? 900 : 840))) * 180) / Math.PI;
     RT.camera.updateProjectionMatrix();
-    RT.camera.position.set(tx(E.clamp(b.x * 0.22, -45, 45)), isHR ? 92 : 114, isHR ? -135 : -162);
-    RT.camera.lookAt(tx(b.x * 0.48), Math.max(2, b.y * 0.32), Math.max(125, Math.min(340, b.z * 0.72 + 70)));
+    RT.camera.position.set(tx(E.clamp(b.x * 0.24, -52, 52)), isHR ? 92 : 112, isHR ? -135 : -160);
+    RT.camera.lookAt(tx(b.x * 0.50), Math.max(2, b.y * 0.30), Math.max(122, Math.min(345, b.z * 0.72 + 68)));
 
     updateJumboTex(st.game, null);
     RT.pitcher.visible = false; RT.batter.visible = false; RT.mitt.visible = false;
@@ -1576,7 +1645,7 @@
     if (RT.batterGLB) RT.batterGLB.visible = false;
 
     const lastB = anim.ball[anim.ball.length - 1];
-    if (!isHR && anim.catchT && t < anim.catchT && Math.hypot(lastB.x, lastB.z) > 130) {
+    if (!isHR && play.type !== 'steal' && anim.catchT && t < anim.catchT && Math.hypot(lastB.x, lastB.z) > 130) {
       RT.landRing.visible = true;
       RT.landRing.position.set(tx(lastB.x), 0.25, lastB.z);
       const p = 1 + Math.sin(t * 14) * 0.14;
@@ -1586,39 +1655,90 @@
     }
 
     let pi = 0;
-    function poseRunner(rig, moving, time, yaw) {
+    function poseFielder(rig, mode, time, yaw, phaseOffset, actionU, isHighBall) {
       const u = rig.userData;
       if (!u || !u.lLegPivot) return;
-      const s = moving ? Math.sin(time * 15) * 0.92 : 0;
-      u.lLegPivot.rotation.x = s; u.rLegPivot.rotation.x = -s;
-      u.lArmPivot.rotation.x = -s * 0.85; u.rArmPivot.rotation.x = s * 0.85;
-      rig.rotation.x = moving ? 0.16 : 0;
-      if (yaw != null) rig.rotation.y = yaw;
+      if (mode === 'slide') {
+        rig.rotation.set(-1.18, yaw, 0);
+        rig.position.y = -1.55;
+        u.lLegPivot.rotation.x = 0.25; u.rLegPivot.rotation.x = -0.35;
+        u.lArmPivot.rotation.set(-2.2, 0, -0.35); u.rArmPivot.rotation.set(-2.1, 0, 0.35);
+      } else if (mode === 'throw') {
+        rig.rotation.set(0.18 + actionU * 0.22, yaw, 0);
+        rig.position.y = 0;
+        u.lLegPivot.rotation.x = -0.45; u.rLegPivot.rotation.x = 0.38;
+        u.lArmPivot.rotation.set(-0.9, 0, -0.3);
+        u.rArmPivot.rotation.set(-2.8 + actionU * 3.7, 0, 0.25);
+      } else if (mode === 'catch') {
+        rig.rotation.set(isHighBall ? -0.1 : 0.42, yaw, 0);
+        rig.position.y = isHighBall ? 0.35 : -0.35;
+        u.lLegPivot.rotation.x = -0.35; u.rLegPivot.rotation.x = 0.25;
+        u.lArmPivot.rotation.set(isHighBall ? -2.75 : -0.95, 0, -0.15);
+        u.rArmPivot.rotation.set(isHighBall ? -1.4 : -0.75, 0, 0.2);
+      } else if (mode === 'sprint') {
+        const s = Math.sin(time * 17 + phaseOffset) * 1.05;
+        rig.position.y = Math.abs(Math.sin(time * 17 + phaseOffset)) * 0.45;
+        rig.rotation.set(0.22, yaw, 0);
+        u.lLegPivot.rotation.x = s; u.rLegPivot.rotation.x = -s;
+        u.lArmPivot.rotation.set(-s * 0.88, 0, 0); u.rArmPivot.rotation.set(s * 0.88, 0, 0);
+      } else {
+        // athletic ready crouch facing the ball
+        const breathe = Math.sin(time * 4.2 + phaseOffset) * 0.06;
+        rig.position.y = -0.18 + Math.abs(breathe) * 0.5;
+        rig.rotation.set(0.14, yaw, 0);
+        u.lLegPivot.rotation.x = -0.22 + breathe; u.rLegPivot.rotation.x = 0.16 - breathe;
+        u.lArmPivot.rotation.set(-0.65, 0, -0.15); u.rArmPivot.rotation.set(-0.55, 0, 0.15);
+      }
     }
-    for (const f of anim.field) {
+    for (let fi = 0; fi < anim.field.length; fi++) {
+      const f = anim.field[fi];
       const rig = RT.fieldPool[pi++]; if (!rig) break;
-      const k = keyAt(anim.fielders[f.pos], t);
-      const k2 = keyAt(anim.fielders[f.pos], t + 0.08);
-      const active = f.pos === anim.fielder && t > 0.15;
-      const moving = active && anim.catchT && t < anim.catchT;
-      const dx = tx(k2.x) - tx(k.x), dz = k2.z - k.z;
-      const yaw = (moving && (dx * dx + dz * dz > 0.01)) ? Math.atan2(dx, dz) : Math.atan2(-tx(k.x), -k.z);
+      const keys = anim.fielders[f.pos];
+      const k = keyAt(keys, t);
+      const kPrev = keyAt(keys, Math.max(0, t - 0.05));
+      const kNext = keyAt(keys, t + 0.05);
+      const vx = tx(kNext.x) - tx(kPrev.x), vz = kNext.z - kPrev.z;
+      const spd = Math.hypot(vx, vz);
+      const moving = spd > 0.14;
+      let mode = moving ? 'sprint' : 'ready';
+      let yaw = moving ? Math.atan2(vx, vz) : Math.atan2(tx(b.x) - tx(k.x), b.z - k.z);
+      let actionU = 0;
+      let isHighBall = b.y > 4;
+
+      // Throwing motion synced directly to throw keyframes
+      const thr = anim.throws.find(th => (th.fromPos === f.pos || Math.hypot(th.from.x - k.x, th.from.z - k.z) < 9) && t >= th.t0 - 0.28 && t <= th.t0 + 0.26);
+      if (thr) {
+        mode = 'throw';
+        actionU = E.clamp((t - (thr.t0 - 0.28)) / 0.54, 0, 1);
+        yaw = Math.atan2(tx(thr.to.x) - tx(k.x), thr.to.z - k.z);
+      } else if (f.pos === anim.fielder && anim.catchT && Math.abs(t - anim.catchT) < 0.26) {
+        mode = 'catch';
+        yaw = Math.atan2(tx(b.x) - tx(k.x), b.z - k.z);
+      }
+
       applyTeamColors(rig, st.fldTeam);
       rig.position.set(tx(k.x), 0, k.z);
-      poseRunner(rig, moving, t, yaw);
+      poseFielder(rig, mode, t, yaw, fi * 0.9, actionU, isHighBall);
       rig.visible = true;
     }
-    for (const r of anim.runners) {
+    for (let ri = 0; ri < anim.runners.length; ri++) {
+      const r = anim.runners[ri];
       const rig = RT.fieldPool[pi++]; if (!rig) break;
-      const k = keyAt(r.keys, t);
-      const k2 = keyAt(r.keys, t + 0.08);
       const end = r.keys[r.keys.length - 1].t, start = r.keys[0].t;
-      const moving = t > start && t < end;
-      const dx = tx(k2.x) - tx(k.x), dz = k2.z - k.z;
-      const yaw = (moving && (dx * dx + dz * dz > 0.01)) ? Math.atan2(dx, dz) : 0;
+      if ((r.out && t > end + 0.35) || (r.fade != null && t > r.fade + 0.25)) {
+        rig.visible = false;
+        continue;
+      }
+      const k = keyAt(r.keys, t);
+      const kPrev = keyAt(r.keys, Math.max(0, t - 0.05));
+      const kNext = keyAt(r.keys, t + 0.05);
+      const vx = tx(kNext.x) - tx(kPrev.x), vz = kNext.z - kPrev.z;
+      const moving = t > start && t < end && Math.hypot(vx, vz) > 0.14;
+      const sliding = !!(r.slide && t > end - 0.35 && t <= end + 0.25);
+      const yaw = (moving || sliding) && Math.hypot(vx, vz) > 0.02 ? Math.atan2(vx, vz) : Math.atan2(tx(b.x) - tx(k.x), b.z - k.z);
       applyTeamColors(rig, st.batTeam);
       rig.position.set(tx(k.x), 0, k.z);
-      poseRunner(rig, moving, t, yaw);
+      poseFielder(rig, sliding ? 'slide' : (moving ? 'sprint' : 'ready'), t, yaw, ri * 1.3 + 4, 0, false);
       rig.visible = true;
     }
     for (; pi < RT.fieldPool.length; pi++) RT.fieldPool[pi].visible = false;

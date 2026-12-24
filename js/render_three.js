@@ -306,8 +306,8 @@
       const u = i / seg;
       const a = (-115 + u * 230) * DEG;
       const dist = 760 + Math.sin(u * 23.0) * 45;
-      // Layered mountain ridge ring visible above the open-air bleachers!
-      const peak = 55 + Math.abs(Math.sin(u * 14.2 + 0.8)) * 95 + Math.abs(Math.sin(u * 31.7)) * 38;
+      // Layered low-profile Taiwan mountain ridge revealing wide blue sky & volumetric clouds above!
+      const peak = 28 + Math.abs(Math.sin(u * 14.2 + 0.8)) * 46 + Math.abs(Math.sin(u * 31.7)) * 18;
       const x = tx(dist * Math.sin(a)), z = dist * Math.cos(a);
       mPos.push(x, -10, z, x, peak, z);
     }
@@ -324,23 +324,23 @@
       const ang = (-48 + i * 4.2 + (i % 3) * 0.7) * DEG;
       const d = 610 + (i % 4) * 28;
       const w = 18 + (i % 3) * 8;
-      const h = 55 + ((i * 37) % 68);
+      const h = 28 + ((i * 37) % 38);
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), bMat);
       b.position.set(tx(d * Math.sin(ang)), h / 2, d * Math.cos(ang));
       grp.add(b);
     }
     // Iconic stepped Taipei 101 tower peeking over left-center field (away from batter/pitch panel!)
     const t101 = new THREE.Group();
-    const tAng = -16 * DEG, tDist = 665;
+    const tAng = -11 * DEG, tDist = 665;
     t101.position.set(tx(tDist * Math.sin(tAng)), 0, tDist * Math.cos(tAng));
     const tMat = new THREE.MeshStandardMaterial({ color: 0x4b6a7c, roughness: 0.4, metalness: 0.35 });
     for (let s = 0; s < 8; s++) {
-      const segM = new THREE.Mesh(new THREE.CylinderGeometry(11 - s * 0.35, 9 - s * 0.3, 18, 4), tMat);
-      segM.position.y = 32 + s * 17; segM.rotation.y = Math.PI / 4;
+      const segM = new THREE.Mesh(new THREE.CylinderGeometry(8.5 - s * 0.25, 7.0 - s * 0.2, 12, 4), tMat);
+      segM.position.y = 22 + s * 11.5; segM.rotation.y = Math.PI / 4;
       t101.add(segM);
     }
-    const base = new THREE.Mesh(new THREE.BoxGeometry(26, 26, 26), tMat); base.position.y = 13; t101.add(base);
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 2.2, 42, 8), tMat); spire.position.y = 182; t101.add(spire);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(20, 18, 20), tMat); base.position.y = 9; t101.add(base);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.8, 28, 8), tMat); spire.position.y = 122; t101.add(spire);
     grp.add(t101);
 
     grp.userData = { mMat, bMat, tMat };

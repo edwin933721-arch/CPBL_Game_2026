@@ -24,6 +24,28 @@
       diffVeteran: '老將',
       diffAllstar: '明星',
       diffLegend: '傳奇',
+      roleLabel: '遊玩方式',
+      roleBoth: '投打皆操作',
+      roleBat: '只玩打擊',
+      rolePitch: '只玩投球',
+      simNextPa: '⏭️ 快轉至下個打席',
+      simNextHalf: '⏩ 快轉至下個半局 (F)',
+      skipHalfTip: '快轉至下個半局 (F)',
+      touchTip: '切換手機觸控按鈕',
+      skippedHalfBanner: (inn, half, short, runs, hits) => `已快轉 ${inn}局${half === 0 ? '上' : '下'}（${short} ${runs}分 ${hits}安）`,
+      skippedPaBanner: (name, play) => `${name}：${play}`,
+      timingVeryEarly: '揮棒過早！',
+      timingEarly: '稍微偏早',
+      timingPerfect: '完美時機！',
+      timingLate: '稍微偏晚',
+      timingVeryLate: '揮棒過晚！',
+      timingEarlyLbl: '早',
+      timingLateLbl: '晚',
+      touchSwing: '揮棒',
+      touchPower: '🔥 強振',
+      touchBunt: '短打',
+      touchLock: '鎖定',
+      touchRelease: '放球！',
       back: '← 返回',
       startBtn: '開打！',
       editLineup: '📋 自訂先發打序',
@@ -215,6 +237,28 @@
       diffVeteran: 'Veteran',
       diffAllstar: 'All-Star',
       diffLegend: 'Legend',
+      roleLabel: 'Mode',
+      roleBoth: 'Both (Bat & Pitch)',
+      roleBat: 'Batting Only',
+      rolePitch: 'Pitching Only',
+      simNextPa: '⏭️ Skip to Next PA',
+      simNextHalf: '⏩ Skip to Next Half (F)',
+      skipHalfTip: 'Skip to Next Half (F)',
+      touchTip: 'Toggle Touch Controls',
+      skippedHalfBanner: (inn, half, short, runs, hits) => `Skipped ${half === 0 ? 'Top' : 'Bot'} ${inn} (${short} ${runs}R ${hits}H)`,
+      skippedPaBanner: (name, play) => `${name}: ${play}`,
+      timingVeryEarly: 'VERY EARLY',
+      timingEarly: 'EARLY',
+      timingPerfect: 'PERFECT!',
+      timingLate: 'LATE',
+      timingVeryLate: 'VERY LATE',
+      timingEarlyLbl: 'EARLY',
+      timingLateLbl: 'LATE',
+      touchSwing: 'SWING',
+      touchPower: '🔥 PWR',
+      touchBunt: 'BUNT',
+      touchLock: 'LOCK',
+      touchRelease: 'THROW!',
       back: '← Back',
       startBtn: 'Play Ball!',
       editLineup: '📋 Edit Lineup',
@@ -471,11 +515,15 @@
       const menuBtn = document.getElementById('menuBtn');
       const rosterBtn = document.getElementById('rosterBtn');
       const todBtn = document.getElementById('todBtn');
+      const skipHalfBtn = document.getElementById('skipHalfBtn');
+      const touchToggleBtn = document.getElementById('touchToggleBtn');
       if (muteBtn) muteBtn.title = I.t('muteTitle');
       if (drumBtn) drumBtn.title = I.t('drumTitle');
       if (menuBtn) menuBtn.title = I.t('menuTitle');
       if (rosterBtn) rosterBtn.title = I.t('rosterTitleTip');
       if (todBtn) todBtn.title = I.t('todTitleTip');
+      if (skipHalfBtn) skipHalfBtn.title = I.t('skipHalfTip');
+      if (touchToggleBtn) touchToggleBtn.title = I.t('touchTip');
       document.title = STR[lang].pageTitle;
     },
   };

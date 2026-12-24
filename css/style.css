@@ -1,8 +1,8 @@
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", sans-serif; color: #fff; user-select: none; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", sans-serif; color: #fff; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
 #stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: 50% 50%; overflow: hidden; background: #0a1020; }
 #cv3d { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; pointer-events: none; }
-#cv { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; cursor: crosshair; background: transparent; }
+#cv { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; cursor: crosshair; background: transparent; touch-action: none; }
 .hidden { display: none !important; }
 code { background: rgba(255,255,255,.12); padding: 1px 5px; border-radius: 4px; }
 
@@ -125,11 +125,13 @@ select { font: inherit; font-size: 15px; padding: 6px 8px; border-radius: 6px; m
 #msg.hit #msgMain { color: #80e5ff; }
 #msg.walk #msgMain { color: #a5f3a6; }
 @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.1); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes popCenter { 0% { transform: translateX(-50%) scale(.72); opacity: 0; } 70% { transform: translateX(-50%) scale(1.06); opacity: 1; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
 #banner { position: absolute; left: 0; right: 0; top: 280px; height: 110px; display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: linear-gradient(90deg, transparent, rgba(8,12,24,.92) 20%, rgba(8,12,24,.92) 80%, transparent); font-size: 40px; font-weight: 900; animation: pop .4s; }
 #banner small { font-size: 18px; font-weight: 600; opacity: .85; }
 #hint { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 12px; font-weight: 600; opacity: .92; white-space: nowrap; background: rgba(8,12,24,.82); padding: 4px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); text-shadow: 0 1px 2px #000; }
 #hint:empty { display: none; }
+#hud.touch-on #hint { display: none; }
 #topBtns { position: absolute; right: 14px; top: 14px; display: flex; gap: 8px; }
 .ibtn { min-width: 40px; height: 40px; padding: 0 9px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,.35); background: rgba(8,12,24,.92); color: #fff; font-size: 16px; font-weight: 800; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
 .ibtn:hover { border-color: #ffd740; background: rgba(20,30,60,.95); }
@@ -227,3 +229,44 @@ table.box .rhe { font-weight: 900; background: rgba(255,255,255,.06); }
 .cbtn:hover { transform: scale(1.18); background: rgba(255,215,64,0.28); }
 #mpToast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 25; font-size: 32px; padding: 6px 20px; border-radius: 999px;
   background: rgba(8,16,36,0.86); border: 1.5px solid #ffd740; box-shadow: 0 8px 24px rgba(0,0,0,0.5); animation: pop .25s ease-out; }
+
+/* ---------- Swing Timing Feedback ---------- */
+#timingFeedback { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); z-index: 15;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  background: rgba(8,12,24,0.88); backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255,255,255,0.22); border-radius: 12px;
+  padding: 7px 16px 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.52);
+  pointer-events: none; animation: popCenter .2s ease-out; }
+#tfLabel { font-size: 16px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 1px 4px rgba(0,0,0,0.85); }
+.tf-track-wrap { display: flex; align-items: center; gap: 8px; }
+.tf-end { font-size: 11px; font-weight: 800; opacity: 0.85; color: #dce8ff; }
+.tf-track { position: relative; width: 196px; height: 10px; border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255,82,82,0.5), rgba(255,183,77,0.45) 30%, rgba(105,240,174,0.25) 50%, rgba(255,183,77,0.45) 70%, rgba(255,82,82,0.5));
+  border: 1px solid rgba(255,255,255,0.25); }
+.tf-sweet { position: absolute; left: 40.3%; width: 19.4%; top: -1px; bottom: -1px; border-radius: 999px;
+  background: rgba(105,240,174,0.68); box-shadow: 0 0 8px rgba(105,240,174,0.65); }
+#tfDot { position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; border-radius: 50%;
+  transform: translate(-50%, -50%); background: #fff; border: 2px solid #091224;
+  box-shadow: 0 0 10px rgba(255,255,255,0.95); transition: left .08s ease-out; }
+
+/* ---------- Mobile Touch Controls ---------- */
+#touchPad { position: absolute; right: 280px; bottom: 20px; z-index: 16; pointer-events: auto;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px; touch-action: none; }
+#touchBat, #touchPitch { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.tbtn-row { display: flex; gap: 8px; }
+.tbtn { font: inherit; font-weight: 900; color: #fff; cursor: pointer; touch-action: none;
+  border-radius: 16px; border: 2px solid rgba(255,255,255,0.42);
+  background: rgba(10,18,40,0.82); backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.22);
+  transition: transform .08s, background .12s, border-color .12s; }
+.tbtn:active { transform: scale(0.92); }
+.tbtn-swing { min-width: 176px; height: 74px; font-size: 24px; letter-spacing: 2px;
+  background: linear-gradient(180deg, rgba(239,83,80,0.9), rgba(183,28,28,0.92));
+  border-color: #ffd54f; box-shadow: 0 8px 24px rgba(229,57,53,0.48); }
+.tbtn-power, .tbtn-bunt { flex: 1; height: 46px; font-size: 14px; padding: 0 12px; }
+.tbtn-power.active-pwr { background: linear-gradient(180deg, #ff5722, #bf360c); border-color: #ffea00; box-shadow: 0 0 14px rgba(255,87,34,0.8); }
+.tbtn-pitch { min-width: 172px; height: 84px; font-size: 22px; letter-spacing: 2px;
+  background: linear-gradient(180deg, rgba(0,137,123,0.92), rgba(0,77,64,0.94));
+  border-color: #64ffda; box-shadow: 0 8px 24px rgba(0,137,123,0.48); }
+.tbtn-pitch.release { background: linear-gradient(180deg, rgba(255,193,7,0.94), rgba(245,127,23,0.94));
+  color: #111; border-color: #fff; box-shadow: 0 8px 24px rgba(255,193,7,0.55); }

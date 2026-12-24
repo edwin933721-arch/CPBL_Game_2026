@@ -143,7 +143,7 @@
   // ------------------------------------------------------------------ game
   class Game {
     constructor(awayDef, homeDef, opt) {
-      this.opt = Object.assign({ innings: 9, userSide: 1, difficulty: 'veteran', awaySP: 0, homeSP: 0 }, opt || {});
+      this.opt = Object.assign({ innings: 9, userSide: 1, role: 'both', difficulty: 'veteran', awaySP: 0, homeSP: 0 }, opt || {});
       this.teams = [
         E.buildTeam(awayDef, this.opt.awayLineup, this.opt.awayBench),
         E.buildTeam(homeDef, this.opt.homeLineup, this.opt.homeBench),
@@ -170,8 +170,8 @@
     get batter() { const t = this.bat; return t.lineup[t.order % 9]; }
     get pitcher() { return this.fld.pitcher; }
     get onDeck() { const t = this.bat; return t.lineup[(t.order + 1) % 9]; }
-    isUserBatting() { return this.opt.userSide === this.half; }
-    isUserPitching() { return this.opt.userSide === 1 - this.half; }
+    isUserBatting() { return this.opt.userSide === this.half && this.opt.role !== 'pitch'; }
+    isUserPitching() { return this.opt.userSide === 1 - this.half && this.opt.role !== 'bat'; }
     batSide(b) { b = b || this.batter; if (b.bats === 'S') return this.pitcher.throws === 'L' ? 'R' : 'L'; return b.bats; }
     cpuSkill(side) { if (this.opt.userSide == null || this.opt.userSide === side) return 0; return E.DIFF[this.opt.difficulty].cpu; }
 
@@ -192,7 +192,7 @@
       return change;
     }
     managePitching() {
-      const t = this.fld, p = t.pitcher, user = this.opt.mp || this.opt.userSide === t.side;
+      const t = this.fld, p = t.pitcher, user = this.opt.mp || (this.opt.userSide === t.side && this.opt.role !== 'bat');
       const lead = t.runs - this.bat.runs;
       let need = false, closer = false;
       if (user) need = p.energy <= 0.5;
@@ -873,6 +873,34 @@
       const ev = this.resolvePitch(pitch, contact, !!sw);
       if (ev.halfOver) this.finishHalf();
       return ev;
+    }
+    simPA() {
+      if (this.needHalfEnd) this.finishHalf();
+      if (this.over) return null;
+      let ev = null, n = 0;
+      while (!this.over && n++ < 30) {
+        ev = this.simPitch();
+        if (ev.pa || ev.halfOver || this.over) break;
+      }
+      return ev;
+    }
+    simHalf() {
+      if (this.needHalfEnd) this.finishHalf();
+      if (this.over) return { inning: this.inning, half: this.half, team: this.bat, runs: 0, hits: 0, over: true };
+      const startInning = this.inning, startHalf = this.half, team = this.bat;
+      const startRuns = team.runs, startHits = team.hits;
+      let n = 0;
+      while (!this.over && this.inning === startInning && this.half === startHalf && n++ < 300) {
+        this.simPitch();
+      }
+      return {
+        inning: startInning,
+        half: startHalf,
+        team,
+        runs: team.runs - startRuns,
+        hits: team.hits - startHits,
+        over: this.over,
+      };
     }
     simToEnd() { let n = 0; while (!this.over && n++ < 20000) this.simPitch(); }
   }

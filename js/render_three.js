@@ -441,6 +441,33 @@
         pole.position.set(lx, 128, lz); stadiumGroup.add(pole);
         const bank = new THREE.Mesh(new THREE.BoxGeometry(36, 15, 3), new THREE.MeshBasicMaterial({ color: 0xfff8dc }));
         bank.position.set(lx, 168, lz); bank.lookAt(0, 0, 60); stadiumGroup.add(bank);
+        // Volumetric floodlight cone shining onto the field (additive blending)
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: 0xfff3d0,
+          transparent: true,
+          opacity: 0.045,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+        });
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(85, 320, 20, 1, true), beamMat);
+        beam.position.set(lx * 0.55, 85, lz * 0.55 + 30);
+        beam.lookAt(0, 0, 60);
+        beam.rotateX(-Math.PI / 2);
+        stadiumGroup.add(beam);
+      });
+
+      // 3D Dugouts along 1B & 3B foul territory
+      const dugoutMat = new THREE.MeshStandardMaterial({ color: 0x161d2b, roughness: 0.6, metalness: 0.2 });
+      const dugoutRoofMat = new THREE.MeshStandardMaterial({ color: 0x0b101b, roughness: 0.5, metalness: 0.4 });
+      [-1, 1].forEach(side => {
+        const dx = tx(side * 68), dz = 28;
+        const dug = new THREE.Mesh(new THREE.BoxGeometry(10, 7.5, 62), dugoutMat);
+        dug.position.set(dx, 3.75, dz); dug.rotation.y = side * Math.PI * 0.25;
+        dug.castShadow = true; dug.receiveShadow = true; stadiumGroup.add(dug);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(12, 1.2, 65), dugoutRoofMat);
+        roof.position.set(dx, 7.8, dz); roof.rotation.y = side * Math.PI * 0.25;
+        stadiumGroup.add(roof);
       });
 
       const jcv = document.createElement('canvas'); jcv.width = 512; jcv.height = 192;
@@ -543,7 +570,10 @@
     const g = st.game, sh = st.shake || 0;
     RT.camera.fov = (2 * Math.atan(H / (2 * 1500)) * 180) / Math.PI;
     RT.camera.updateProjectionMatrix();
-    RT.camera.position.set((sh ? (Math.random() - 0.5) * sh * 0.02 : 0), 4.35 + (sh ? (Math.random() - 0.5) * sh * 0.02 : 0), -16);
+    const swayT = performance.now() * 0.001;
+    const swayX = Math.sin(swayT * 0.6) * 0.06;
+    const swayY = Math.cos(swayT * 0.45) * 0.04;
+    RT.camera.position.set(swayX + (sh ? (Math.random() - 0.5) * sh * 0.02 : 0), 4.35 + swayY + (sh ? (Math.random() - 0.5) * sh * 0.02 : 0), -16);
     RT.camera.lookAt(0, 2.6, 60);
 
     updateJumboTex(g, st.radarKmh);

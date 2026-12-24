@@ -296,30 +296,69 @@
     return mesh;
   }
 
-  // Distant Taiwan mountain range + Taipei city skyline with Taipei 101!
+  // Procedural mowed-stripe roughnessMap so alternating turf bands catch real directional sunlight!
+  function makeFieldRoughCanvas() {
+    const S = 512;
+    const c = document.createElement('canvas'); c.width = S; c.height = S;
+    const g = c.getContext('2d');
+    const wx = x => ((x + 430) / 860) * S;
+    g.fillStyle = '#e0e0e0'; g.fillRect(0, 0, S, S);
+    const sw = 24;
+    for (let x = -430; x < 430; x += sw) {
+      g.fillStyle = (Math.round((x + 430) / sw) % 2 === 0) ? '#b8b8b8' : '#ebebeb';
+      g.fillRect(wx(x), 0, (sw / 860) * S + 1, S);
+    }
+    return c;
+  }
+
+  // Procedural glass skyscraper window façade texture (reflects sky by day, glows warmly at night!)
+  function makeBuildingTex() {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#243042'; g.fillRect(0, 0, 128, 256);
+    for (let y = 8; y < 248; y += 14) {
+      for (let x = 6; x < 122; x += 14) {
+        const r = Math.random();
+        g.fillStyle = r < 0.25 ? '#ffe399' : (r < 0.55 ? '#90b8d8' : '#182230');
+        g.fillRect(x, y, 9, 9);
+      }
+    }
+    return c;
+  }
+
+  // Distant layered Taiwan mountain range + window-lit Taipei city skyline with Taipei 101!
   function buildHorizonScenery(THREE) {
     const grp = new THREE.Group();
-    // Layered mountain ridge ring wrapping behind CF / LF / RF
-    const mPos = [], mIdx = [];
-    const seg = 96;
-    for (let i = 0; i <= seg; i++) {
-      const u = i / seg;
-      const a = (-115 + u * 230) * DEG;
-      const dist = 760 + Math.sin(u * 23.0) * 45;
-      // Layered low-profile Taiwan mountain ridge revealing wide blue sky & volumetric clouds above!
-      const peak = 28 + Math.abs(Math.sin(u * 14.2 + 0.8)) * 46 + Math.abs(Math.sin(u * 31.7)) * 18;
-      const x = tx(dist * Math.sin(a)), z = dist * Math.cos(a);
-      mPos.push(x, -10, z, x, peak, z);
-    }
-    for (let i = 0; i < seg; i++) { const o = i * 2; mIdx.push(o, o + 1, o + 3, o, o + 3, o + 2); }
-    const mGeo = new THREE.BufferGeometry();
-    mGeo.setAttribute('position', new THREE.Float32BufferAttribute(mPos, 3));
-    mGeo.setIndex(mIdx); mGeo.computeVertexNormals();
-    const mMat = new THREE.MeshStandardMaterial({ color: 0x3b5878, roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide });
-    grp.add(new THREE.Mesh(mGeo, mMat));
+    const buildRidge = (distBase, amp1, amp2, baseH, colorHex) => {
+      const mPos = [], mIdx = [], seg = 96;
+      for (let i = 0; i <= seg; i++) {
+        const u = i / seg;
+        const a = (-115 + u * 230) * DEG;
+        const dist = distBase + Math.sin(u * 23.0) * 38;
+        const peak = baseH + Math.abs(Math.sin(u * 14.2 + 0.8)) * amp1 + Math.abs(Math.sin(u * 31.7 + distBase)) * amp2;
+        const x = tx(dist * Math.sin(a)), z = dist * Math.cos(a);
+        mPos.push(x, -10, z, x, peak, z);
+      }
+      for (let i = 0; i < seg; i++) { const o = i * 2; mIdx.push(o, o + 1, o + 3, o, o + 3, o + 2); }
+      const mGeo = new THREE.BufferGeometry();
+      mGeo.setAttribute('position', new THREE.Float32BufferAttribute(mPos, 3));
+      mGeo.setIndex(mIdx); mGeo.computeVertexNormals();
+      const mMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 1.0, metalness: 0.0, side: THREE.DoubleSide });
+      grp.add(new THREE.Mesh(mGeo, mMat));
+      return mMat;
+    };
+    // Back hazy alpine peaks + nearer lush green Yangmingshan foothills
+    const mMat = buildRidge(830, 50, 20, 32, 0x4b7094);
+    const foothillMat = buildRidge(720, 26, 12, 18, 0x2f5242);
 
-    // Taipei skyline silhouettes + iconic Taipei 101 peeking over right-center field!
-    const bMat = new THREE.MeshStandardMaterial({ color: 0x2f3b4d, roughness: 0.82, metalness: 0.15 });
+    // Window-textured Taipei skyscrapers
+    const bTex = new THREE.CanvasTexture(makeBuildingTex());
+    bTex.encoding = THREE.sRGBEncoding;
+    bTex.wrapS = bTex.wrapT = THREE.RepeatWrapping;
+    const bMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, map: bTex, emissiveMap: bTex, emissive: new THREE.Color(0x181c24),
+      roughness: 0.45, metalness: 0.35,
+    });
     for (let i = 0; i < 24; i++) {
       const ang = (-48 + i * 4.2 + (i % 3) * 0.7) * DEG;
       const d = 610 + (i % 4) * 28;
@@ -329,11 +368,11 @@
       b.position.set(tx(d * Math.sin(ang)), h / 2, d * Math.cos(ang));
       grp.add(b);
     }
-    // Iconic stepped Taipei 101 tower peeking over left-center field (away from batter/pitch panel!)
+    // Iconic stepped Taipei 101 tower with glowing glass bands & red aviation beacon!
     const t101 = new THREE.Group();
     const tAng = -11 * DEG, tDist = 665;
     t101.position.set(tx(tDist * Math.sin(tAng)), 0, tDist * Math.cos(tAng));
-    const tMat = new THREE.MeshStandardMaterial({ color: 0x4b6a7c, roughness: 0.4, metalness: 0.35 });
+    const tMat = new THREE.MeshStandardMaterial({ color: 0x4c7482, roughness: 0.25, metalness: 0.5, emissive: new THREE.Color(0x0a1c22) });
     for (let s = 0; s < 8; s++) {
       const segM = new THREE.Mesh(new THREE.CylinderGeometry(8.5 - s * 0.25, 7.0 - s * 0.2, 12, 4), tMat);
       segM.position.y = 22 + s * 11.5; segM.rotation.y = Math.PI / 4;
@@ -341,9 +380,11 @@
     }
     const base = new THREE.Mesh(new THREE.BoxGeometry(20, 18, 20), tMat); base.position.y = 9; t101.add(base);
     const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.8, 28, 8), tMat); spire.position.y = 122; t101.add(spire);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(2.0, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2222 }));
+    beacon.position.y = 136; t101.add(beacon);
     grp.add(t101);
 
-    grp.userData = { mMat, bMat, tMat };
+    grp.userData = { mMat, foothillMat, bMat, tMat, beacon };
     return grp;
   }
 
@@ -558,8 +599,10 @@
         rim.color.setHex(P.rimCol); rim.intensity = P.rimI;
         if (RT.horizon) {
           RT.horizon.userData.mMat.color.setHex(P.mtn);
-          RT.horizon.userData.bMat.color.setHex(P.city);
-          RT.horizon.userData.tMat.color.setHex(P.city).lerp(new THREE.Color(0x608899), 0.35);
+          if (RT.horizon.userData.foothillMat) RT.horizon.userData.foothillMat.color.setHex(mode === 'day' ? 0x2f5a44 : mode === 'dusk' ? 0x353142 : 0x101c20);
+          RT.horizon.userData.bMat.emissive.setHex(mode === 'day' ? 0x0c1018 : mode === 'dusk' ? 0x3d3326 : 0x8a7248);
+          RT.horizon.userData.tMat.color.setHex(mode === 'day' ? 0x558494 : mode === 'dusk' ? 0x486270 : 0x26444e);
+          RT.horizon.userData.tMat.emissive.setHex(mode === 'day' ? 0x08161a : mode === 'dusk' ? 0x1a3030 : 0x1f4f4a);
         }
         if (RT.wallMat) RT.wallMat.emissive.setHex(P.wallEm);
         if (RT.crowdMat) RT.crowdMat.emissive.setHex(P.crowdEm);
@@ -588,10 +631,13 @@
       const tFieldBump = new THREE.CanvasTexture(makeFieldBumpCanvas());
       tFieldBump.wrapS = tFieldBump.wrapT = THREE.RepeatWrapping;
       tFieldBump.repeat.set(8, 5);
+      const tFieldRough = new THREE.CanvasTexture(makeFieldRoughCanvas());
+      tFieldRough.flipY = false;
       const fieldMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(860, 490),
-        new THREE.MeshStandardMaterial({ map: tField, bumpMap: tFieldBump, bumpScale: 0.32, roughness: 0.9, metalness: 0.0 })
+        new THREE.MeshStandardMaterial({ map: tField, bumpMap: tFieldBump, bumpScale: 0.34, roughnessMap: tFieldRough, roughness: 0.96, metalness: 0.0 })
       );
+      RT.tRibbon = tRibbon;
       fieldMesh.rotation.x = -Math.PI / 2;
       fieldMesh.position.set(0, 0, 185);
       fieldMesh.receiveShadow = true;
@@ -1098,6 +1144,31 @@
         }).catch(() => {});
       }
 
+      // Fluttering CPBL stadium flags atop CF bleachers!
+      RT.flags = [];
+      [-28, -18, 18, 28].forEach((ang, i) => {
+        const d = fDist(ang) + 46;
+        const fx = tx(d * Math.sin(ang * DEG)), fz = d * Math.cos(ang * DEG);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 22, 6), new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.7, roughness: 0.3 }));
+        pole.position.set(fx, 43, fz); stadiumGroup.add(pole);
+        const flagColors = [0xf2c200, 0xf37021, 0xd0112b, 0x0e6b54];
+        const flag = new THREE.Mesh(new THREE.PlaneGeometry(11, 6, 4, 1), new THREE.MeshStandardMaterial({ color: flagColors[i], side: THREE.DoubleSide, roughness: 0.7 }));
+        flag.position.set(fx + 5.5, 51, fz); stadiumGroup.add(flag);
+        RT.flags.push(flag);
+      });
+
+      // Subtle floating sunlit atmospheric dust motes drifting across the diamond
+      const mCnt = 120, mArr = new Float32Array(mCnt * 3);
+      for (let i = 0; i < mCnt; i++) {
+        mArr[i * 3] = (Math.random() - 0.5) * 140;
+        mArr[i * 3 + 1] = 2 + Math.random() * 48;
+        mArr[i * 3 + 2] = Math.random() * 200;
+      }
+      const moteGeo = new THREE.BufferGeometry();
+      moteGeo.setAttribute('position', new THREE.BufferAttribute(mArr, 3));
+      const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xfff8e0, size: 0.55, transparent: true, opacity: 0.35, depthWrite: false }));
+      scene.add(motes); RT.motes = motes;
+
       RT.setTimeOfDay('day');
       RT.available = true;
       RT.ready = true;
@@ -1140,6 +1211,10 @@
     RT.camera.updateProjectionMatrix();
     const swayT = performance.now() * 0.001;
     if (RT.skyDome && RT.skyDome.userData.uniforms) RT.skyDome.userData.uniforms.uTime.value = swayT;
+    if (RT.tRibbon) RT.tRibbon.offset.x = (swayT * 0.045) % 1;
+    if (RT.flags) RT.flags.forEach((f, i) => { f.rotation.y = Math.sin(swayT * 3.8 + i) * 0.25; });
+    if (RT.horizon && RT.horizon.userData.beacon) RT.horizon.userData.beacon.visible = Math.sin(swayT * 3.5) > -0.2;
+    if (RT.motes) RT.motes.rotation.y = swayT * 0.01;
     const swayX = Math.sin(swayT * 0.6) * 0.06;
     const swayY = Math.cos(swayT * 0.45) * 0.04;
     RT.camera.position.set(swayX + (sh ? (Math.random() - 0.5) * sh * 0.02 : 0), 4.35 + swayY + (sh ? (Math.random() - 0.5) * sh * 0.02 : 0), -16);

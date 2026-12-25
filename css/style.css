@@ -71,7 +71,7 @@ select { font: inherit; font-size: 15px; padding: 6px 8px; border-radius: 6px; m
 .sb-teams { width: 150px; }
 .sb-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 10px; font-weight: 900; font-size: 20px; height: 34px; }
 .sb-row .sb-abbr { font-size: 17px; letter-spacing: 1px; }
-.sb-row.batting .sb-abbr::after { content: ' ⚾'; font-size: 12px; }
+.sb-row.batting { box-shadow: inset 4px 0 0 #ffd740; }
 .sb-mid { width: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-left: 1px solid rgba(255,255,255,.12); }
 #sbInning { font-weight: 800; font-size: 15px; }
 #sbBases rect { fill: rgba(255,255,255,.12); stroke: rgba(255,255,255,.6); stroke-width: 1.5; }
@@ -132,11 +132,11 @@ select { font: inherit; font-size: 15px; padding: 6px 8px; border-radius: 6px; m
 #hint { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 12px; font-weight: 600; opacity: .92; white-space: nowrap; background: rgba(8,12,24,.82); padding: 4px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); text-shadow: 0 1px 2px #000; }
 #hint:empty { display: none; }
 #hud.touch-on #hint { display: none; }
-#topBtns { position: absolute; right: 14px; top: 14px; display: flex; gap: 8px; }
-.ibtn { min-width: 40px; height: 40px; padding: 0 9px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,.35); background: rgba(8,12,24,.92); color: #fff; font-size: 16px; font-weight: 800; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
+#topBtns { position: absolute; right: 14px; top: 14px; display: flex; gap: 6px; }
+.ibtn { min-width: 44px; height: 34px; padding: 0 10px; border-radius: 7px; border: 1.5px solid rgba(255,255,255,.30); background: rgba(8,12,24,.90); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .5px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.45); white-space: nowrap; }
 .ibtn:hover { border-color: #ffd740; background: rgba(20,30,60,.95); }
-.ibtn.off { opacity: .68; border-color: rgba(255,255,255,.18); }
-.ibtn.lang-toggle { font-size: 13px; letter-spacing: .5px; }
+.ibtn.off { opacity: .55; border-color: rgba(255,255,255,.16); }
+.ibtn.lang-toggle { font-size: 12px; letter-spacing: .5px; }
 .corner-lang { position: absolute; right: 20px; top: 18px; min-width: 58px; height: 36px; border-radius: 18px; border: 1.5px solid rgba(255,255,255,.35); background: rgba(8,12,24,.7); color: #fff; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; transition: background .15s, border-color .15s; }
 .corner-lang:hover { background: rgba(255,215,64,.2); border-color: #ffd740; }
 
@@ -162,7 +162,7 @@ table.box .rhe { font-weight: 900; background: rgba(255,255,255,.06); }
 .btn-mini:hover { background: rgba(255,215,64,.24); border-color: #ffd740; }
 .btn-mini.customized { background: rgba(105,240,174,.18); border-color: #69f0ae; color: #b9f6ca; }
 
-#batActions { position: absolute; left: 16px; bottom: 206px; display: flex; gap: 8px; pointer-events: auto; }
+#batActions { position: absolute; left: 16px; bottom: 224px; display: flex; gap: 6px; pointer-events: auto; }
 .abtn { font: inherit; font-size: 12px; font-weight: 900; padding: 6px 12px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,.35); background: rgba(8,12,24,.88); color: #fff; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.45); transition: all .1s; }
 .abtn:hover:not(:disabled) { border-color: #ffd740; transform: translateY(-1px); }
 .abtn.active-pwr { background: linear-gradient(180deg, #ff5722, #bf360c); border-color: #ffea00; box-shadow: 0 0 14px rgba(255,87,34,.75); }
@@ -226,9 +226,9 @@ table.box .rhe { font-weight: 900; background: rgba(255,255,255,.06); }
   background: rgba(8,16,36,0.88); border: 1px solid #64ffda; color: #64ffda; box-shadow: 0 3px 10px rgba(0,0,0,0.45); }
 #mpChatBar { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: auto;
   background: rgba(8,16,36,0.82); padding: 4px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.2); }
-.cbtn { font-size: 16px; width: 32px; height: 32px; border-radius: 50%; border: none; background: rgba(255,255,255,0.08); cursor: pointer; transition: transform .1s, background .1s; }
-.cbtn:hover { transform: scale(1.18); background: rgba(255,215,64,0.28); }
-#mpToast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 25; font-size: 32px; padding: 6px 20px; border-radius: 999px;
+.cbtn { font: inherit; font-size: 12px; font-weight: 800; color: #fff; padding: 5px 10px; border-radius: 999px; border: none; background: rgba(255,255,255,0.09); cursor: pointer; transition: transform .1s, background .1s; white-space: nowrap; }
+.cbtn:hover { transform: scale(1.06); background: rgba(255,215,64,0.28); }
+#mpToast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 25; font-size: 20px; font-weight: 900; padding: 6px 20px; border-radius: 999px;
   background: rgba(8,16,36,0.86); border: 1.5px solid #ffd740; box-shadow: 0 8px 24px rgba(0,0,0,0.5); animation: pop .25s ease-out; }
 
 /* ---------- Swing Timing Feedback ---------- */

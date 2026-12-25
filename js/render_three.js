@@ -73,17 +73,35 @@
     g.beginPath(); g.moveTo(wx(0), wz(15));
     g.lineTo(wx(B[1].x - 9), wz(B[1].z)); g.lineTo(wx(0), wz(B[2].z - 11)); g.lineTo(wx(B[3].x + 9), wz(B[3].z));
     g.closePath(); g.fillStyle = '#1b5a29'; g.fill(); g.strokeStyle = '#123e1c'; g.lineWidth = 3; g.stroke();
-    // Home plate dirt circle & pitcher mound clay
+    // Home plate dirt circle, basepath sliding cutouts, on-deck circles & pitcher mound clay
     g.beginPath(); g.ellipse(wx(0), wz(0), (14 / 860) * S, (14 / 490) * S, 0, 0, Math.PI * 2);
     g.fillStyle = '#8e4f28'; g.fill();
+    [B[1], B[2], B[3]].forEach(b => {
+      g.beginPath(); g.ellipse(wx(b.x), wz(b.z), (10.5 / 860) * S, (10.5 / 490) * S, 0, 0, Math.PI * 2);
+      g.fillStyle = '#8e4f28'; g.fill();
+    });
     g.beginPath(); g.ellipse(wx(0), wz(59), (10.5 / 860) * S, (10.5 / 490) * S, 0, 0, Math.PI * 2);
     g.fillStyle = '#8e4f28'; g.fill();
+    // On-deck circles along 1B/3B foul territory
+    [-34, 34].forEach(ox => {
+      g.beginPath(); g.ellipse(wx(ox), wz(8), (4.2 / 860) * S, (4.2 / 490) * S, 0, 0, Math.PI * 2);
+      g.fillStyle = '#203024'; g.fill(); g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 3; g.stroke();
+    });
     // Crisp white foul lines
     g.strokeStyle = '#f8f8f8'; g.lineWidth = 6.5;
     g.beginPath();
     g.moveTo(wx(0), wz(0)); g.lineTo(wx(E.fenceDist(45) * Math.sin(45 * DEG)), wz(E.fenceDist(45) * Math.cos(45 * DEG)));
     g.moveTo(wx(0), wz(0)); g.lineTo(wx(-E.fenceDist(45) * Math.sin(45 * DEG)), wz(E.fenceDist(45) * Math.cos(45 * DEG)));
     g.stroke();
+    // Coach's boxes near 1B & 3B
+    g.strokeStyle = 'rgba(255,255,255,0.62)'; g.lineWidth = 3.2;
+    [[-1, 63.6], [1, 63.6]].forEach(([s, d]) => {
+      const ang = s * 45 * DEG;
+      const cx = (d + 14) * Math.sin(ang) + s * 10, cz = (d + 14) * Math.cos(ang) - 10;
+      g.save(); g.translate(wx(cx), wz(cz)); g.rotate(-ang);
+      g.strokeRect(-14, -30, 28, 60);
+      g.restore();
+    });
     // Batter's & catcher's boxes
     g.strokeStyle = 'rgba(255,255,255,0.92)'; g.lineWidth = 4;
     g.strokeRect(wx(-5.2), wz(3.5), (4.0 / 860) * S, (6.0 / 490) * S);
@@ -124,20 +142,21 @@
     const ads = [
       ['#081426', '#9fb6d4', 'TAIPEI DOME'],
       ['#071222', '#cbd5e1', '臺北大巨蛋'],
-      ['#09172b', '#c8b878', 'CPBL 2026'],
+      ['#09172b', '#d4c07a', 'CPBL 2026'],
       ['#071222', '#cbd5e1', '中華職棒'],
       ['#081528', '#8aa4c6', 'TAIWAN BASEBALL'],
-      ['#071222', '#b9a672', 'ALL-STAR'],
+      ['#071222', '#d4c07a', 'TAIPEI'],
     ];
     const pw = 1024 / ads.length;
     ads.forEach(([bg, fg, txt], i) => {
       g.fillStyle = bg; g.fillRect(i * pw, 0, pw, 128);
-      g.strokeStyle = 'rgba(0,0,0,0.42)'; g.lineWidth = 3;
+      g.strokeStyle = 'rgba(0,0,0,0.48)'; g.lineWidth = 3;
       g.strokeRect(i * pw + 2, 12, pw - 4, 114);
-      g.fillStyle = fg; g.font = '900 18px sans-serif';
+      g.fillStyle = fg; g.font = '900 17px sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(txt, i * pw + pw / 2, 70);
+      g.fillText(txt, i * pw + pw / 2, 72);
     });
+    // Top yellow HR padding line
     g.fillStyle = '#ffd600'; g.fillRect(0, 0, 1024, 10);
     return c;
   }
@@ -159,16 +178,16 @@
     const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
     const g = c.getContext('2d');
     const bg = g.createLinearGradient(0, 0, 0, 512);
-    bg.addColorStop(0, '#c8d1dc'); bg.addColorStop(0.55, '#aeb8c6'); bg.addColorStop(1, '#7f8c9e');
+    bg.addColorStop(0, '#eef2f6'); bg.addColorStop(0.45, '#cfd8e3'); bg.addColorStop(1, '#8c99ab');
     g.fillStyle = bg; g.fillRect(0, 0, 1024, 512);
-    // Silver acoustic ceiling panels + steel space-frame lattice!
-    g.strokeStyle = 'rgba(58,68,84,0.48)'; g.lineWidth = 3;
-    for (let x = 0; x <= 1024; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke(); }
-    for (let y = 0; y <= 512; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); }
-    g.strokeStyle = 'rgba(235,242,250,0.42)'; g.lineWidth = 1.6;
-    for (let x = 0; x < 1024; x += 64) {
-      for (let y = 0; y < 512; y += 32) {
-        g.beginPath(); g.moveTo(x, y); g.lineTo(x + 64, y + 32); g.moveTo(x + 64, y); g.lineTo(x, y + 32); g.stroke();
+    // Authentic Taipei Dome bright silver-white radial & concentric acoustic ceiling panels + space-frame ribs
+    g.strokeStyle = 'rgba(52,62,78,0.52)'; g.lineWidth = 3;
+    for (let x = 0; x <= 1024; x += 48) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke(); }
+    for (let y = 0; y <= 512; y += 28) { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); }
+    g.strokeStyle = 'rgba(255,255,255,0.58)'; g.lineWidth = 1.6;
+    for (let x = 0; x < 1024; x += 48) {
+      for (let y = 0; y < 512; y += 28) {
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + 48, y + 28); g.moveTo(x + 48, y); g.lineTo(x, y + 28); g.stroke();
       }
     }
     return c;
@@ -580,15 +599,22 @@
       rArmPivot.add(batPivot);
     }
 
-    g.userData = { mJersey, mAccent, mCap, lArmPivot, rArmPivot, lLegPivot, rLegPivot, batPivot, pelvis, torso, chest, head, cap };
+    g.userData = { mJersey, mAccent, mCap, mPants, lArmPivot, rArmPivot, lLegPivot, rLegPivot, batPivot, pelvis, torso, chest, head, cap };
     return g;
+  }
+
+  function teamUni(team) {
+    if (!team) return { jersey: '#888888', accent: '#222222', cap: '#222222', pants: '#F2F2EE', text: '#ffffff', stripe: null };
+    return team.uni || { jersey: team.color, accent: team.color2, cap: team.color2, pants: '#F2F2EE', text: team.text || '#fff', stripe: null };
   }
 
   function applyTeamColors(rig, team) {
     if (!rig || !rig.userData || !rig.userData.mJersey) return;
-    setHexLin(rig.userData.mJersey.color, team.color);
-    setHexLin(rig.userData.mAccent.color, team.color2);
-    if (rig.userData.mCap) setHexLin(rig.userData.mCap.color, team.color2);
+    const u = teamUni(team);
+    setHexLin(rig.userData.mJersey.color, u.jersey);
+    setHexLin(rig.userData.mAccent.color, u.accent);
+    if (rig.userData.mCap) setHexLin(rig.userData.mCap.color, u.cap);
+    if (rig.userData.mPants) setHexLin(rig.userData.mPants.color, u.pants);
   }
 
   // ------------------------------------------------------------ init
@@ -739,109 +765,142 @@
       const wallM = new THREE.Mesh(makeRibbonGeo(THREE, -46, 46, fDist, fDist, 0, E.FENCE_H, 48, 2), wallMat);
       wallM.receiveShadow = true; stadiumGroup.add(wallM);
 
+      // Authentic 3D Wall Distance Markers: 334 (LF), 400 (CF), 334 (RF) — single instance, never duplicated!
+      [[-41, '334'], [0, '400'], [41, '334']].forEach(([ang, lbl]) => {
+        const sc = document.createElement('canvas'); sc.width = 128; sc.height = 64;
+        const sg = sc.getContext('2d');
+        sg.fillStyle = '#050c18'; sg.fillRect(0, 0, 128, 64);
+        sg.strokeStyle = '#ffd600'; sg.lineWidth = 6; sg.strokeRect(3, 3, 122, 58);
+        sg.fillStyle = '#ffe082'; sg.font = '900 38px sans-serif';
+        sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText(lbl, 64, 34);
+        const stex = new THREE.CanvasTexture(sc); stex.encoding = THREE.sRGBEncoding;
+        const d = fDist(ang) - 0.8;
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), new THREE.MeshBasicMaterial({ map: stex }));
+        sign.position.set(tx(d * Math.sin(ang * DEG)), 6.0, d * Math.cos(ang * DEG));
+        sign.lookAt(0, 6.0, 0);
+        stadiumGroup.add(sign);
+      });
+
       // MASSIVE PITCH-DARK MATTE BATTER'S EYE (深色打者之眼) behind CF pitcher & release point!
       // Spans -15°..+15° (~215 ft wide), y = 0..40 ft, zero emissive, zero glare!
       const eyeMat = new THREE.MeshStandardMaterial({ color: 0x050e09, roughness: 0.99, metalness: 0.0, side: THREE.DoubleSide });
       const eyePanel = new THREE.Mesh(makeRibbonGeo(THREE, -15, 15, a => fDist(a) + 2, a => fDist(a) + 2, 0, 40, 24, 1), eyeMat);
       stadiumGroup.add(eyePanel);
-      // Subtle top fascia frame on Batter's Eye
-      const eyeTrim = new THREE.Mesh(
-        makeRibbonGeo(THREE, -15.4, 15.4, a => fDist(a) + 1.5, a => fDist(a) + 1.5, 40, 41.2, 24, 1),
-        new THREE.MeshStandardMaterial({ color: 0x16221c, roughness: 0.9, side: THREE.DoubleSide })
-      );
-      stadiumGroup.add(eyeTrim);
+      // Subtle top fascia frame, dark structural mullions & recessed TV camera booth slit on Batter's Eye
+      const eyeTrimMat = new THREE.MeshStandardMaterial({ color: 0x16221c, roughness: 0.9, side: THREE.DoubleSide });
+      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -15.4, 15.4, a => fDist(a) + 1.5, a => fDist(a) + 1.5, 40, 41.4, 24, 1), eyeTrimMat));
+      [-10, -5, 0, 5, 10].forEach(ang => {
+        const d = fDist(ang) + 1.6;
+        const mul = new THREE.Mesh(new THREE.BoxGeometry(0.9, 40, 0.9), eyeTrimMat);
+        mul.position.set(tx(d * Math.sin(ang * DEG)), 20, d * Math.cos(ang * DEG));
+        stadiumGroup.add(mul);
+      });
+      const camSlit = new THREE.Mesh(new THREE.BoxGeometry(16, 2.8, 1.2), new THREE.MeshStandardMaterial({ color: 0x030605, roughness: 0.8 }));
+      camSlit.position.set(0, 36.5, fDist(0) + 1.2); stadiumGroup.add(camSlit);
 
       const crowdMat = new THREE.MeshStandardMaterial({ map: tCrowd, emissiveMap: tCrowd, emissive: new THREE.Color(0x0a0c10), roughness: 0.95, side: THREE.DoubleSide });
       RT.crowdMat = crowdMat;
 
-      // 360° Multi-Tier Taipei Dome Monochrome Mosaic Seating Bowl (lowered cleanly so roof arches show!)
-      // L1 lower bowl (split/occluded behind Batter's Eye from -15°..+15°)
+      // 4-Tier Authentic Taipei Dome Monochrome Mosaic Seating Bowl (B1 + L2 Suites + L3/L4 + L5 Balcony)
       stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -180, -15, a => fDist(a) + 8, a => fDist(a) + 46, 10, 34, 48, 4), crowdMat));
       stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, 15, 180, a => fDist(a) + 8, a => fDist(a) + 46, 10, 34, 48, 4), crowdMat));
       // Scrolling LED ribbon split cleanly outside Batter's Eye so zero glare sits behind pitcher!
       const ribMat = new THREE.MeshBasicMaterial({ map: tRibbon, side: THREE.DoubleSide });
       stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -180, -15, a => fDist(a) + 46, a => fDist(a) + 48, 34, 39, 48, 3), ribMat));
       stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, 15, 180, a => fDist(a) + 46, a => fDist(a) + 48, 34, 39, 48, 3), ribMat));
-      // Glass VIP Suite Concourse Ring (y = 39..49)
+      // Glass VIP Suite Concourse Ring (L2, y = 39..49)
       const tSuites = new THREE.CanvasTexture(makeSuiteGlassCanvas());
       tSuites.encoding = THREE.sRGBEncoding; tSuites.wrapS = THREE.RepeatWrapping;
       stadiumGroup.add(new THREE.Mesh(
         makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 48, a => fDist(a) + 52, 39, 49, 96, 6),
         new THREE.MeshStandardMaterial({ map: tSuites, emissiveMap: tSuites, emissive: new THREE.Color(0x3a3226), roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide })
       ));
-      // Upper monochrome mosaic seating bowl L2-L4 (y = 49..72)
-      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 52, a => fDist(a) + 92, 49, 72, 96, 10), crowdMat));
+      // Upper monochrome mosaic seating bowl L3-L4 (y = 49..68) + steep L5 upper balcony (y = 68..82)
+      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 52, a => fDist(a) + 86, 49, 68, 96, 10), crowdMat));
+      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 86, a => fDist(a) + 106, 68, 82, 96, 10), crowdMat));
       // Sleek silver-white concrete fascia decks
-      const fasciaMat = new THREE.MeshStandardMaterial({ color: 0x3b4656, roughness: 0.7, side: THREE.DoubleSide });
-      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 51, a => fDist(a) + 53, 48, 49.5, 96, 1), fasciaMat));
-      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 91, a => fDist(a) + 94, 71, 74, 96, 1), fasciaMat));
+      const fasciaMat = new THREE.MeshStandardMaterial({ color: 0x455264, roughness: 0.68, side: THREE.DoubleSide });
+      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 51, a => fDist(a) + 53, 48, 49.6, 96, 1), fasciaMat));
+      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 85, a => fDist(a) + 87.5, 67, 68.8, 96, 1), fasciaMat));
+      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -180, 180, a => fDist(a) + 105, a => fDist(a) + 108, 81, 84, 96, 1), fasciaMat));
 
-      // Real Low-Slung Vaulted Silver-White Taipei Dome Space-Frame Roof (visible right above CF scoreboard!)
+      // Real Low-Slung Asymmetric Vaulted Silver-White Taipei Dome Space-Frame Roof
       const tRoof = new THREE.CanvasTexture(makeDomeRoofCanvas());
       tRoof.encoding = THREE.sRGBEncoding; tRoof.wrapS = tRoof.wrapT = THREE.RepeatWrapping;
-      tRoof.repeat.set(4, 3);
-      const roofMat = new THREE.MeshStandardMaterial({ map: tRoof, color: 0xd8e0ea, roughness: 0.58, metalness: 0.25, side: THREE.BackSide });
+      tRoof.repeat.set(5, 4);
+      const roofMat = new THREE.MeshStandardMaterial({ map: tRoof, color: 0xe6edf4, roughness: 0.54, metalness: 0.28, side: THREE.BackSide });
       RT.roofMat = roofMat;
-      const domeRoof = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 24, 0, Math.PI * 2, 0, Math.PI * 0.50), roofMat);
-      domeRoof.scale.set(520, 100, 410);
-      domeRoof.position.set(0, 56, 110);
+      const domeRoof = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 26, 0, Math.PI * 2, 0, Math.PI * 0.50), roofMat);
+      domeRoof.scale.set(530, 106, 420);
+      domeRoof.position.set(0, 62, 115);
       stadiumGroup.add(domeRoof);
 
-      // 6 Dramatic Curved 3D Steel Arch Trusses clearly visible across the top of Catcher & Field Views!
-      const trussMat = new THREE.MeshStandardMaterial({ color: 0x7b899b, metalness: 0.72, roughness: 0.30 });
-      [-100, 0, 110, 210, 300, 370].forEach(zPos => {
-        const dz = zPos - 110;
-        const frac = Math.sqrt(Math.max(0.08, 1 - (dz / 410) * (dz / 410)));
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 8, 52, Math.PI), trussMat);
-        arch.position.set(0, 56, zPos);
-        arch.scale.set(512 * frac, 98 * frac, 1);
+      // 8 Dramatic Curved 3D Steel Arch Trusses across the vaulted dome interior
+      const trussMat = new THREE.MeshStandardMaterial({ color: 0x8695a8, metalness: 0.72, roughness: 0.28 });
+      [-150, -80, -10, 60, 130, 200, 270, 340].forEach(zPos => {
+        const dz = zPos - 115;
+        const frac = Math.sqrt(Math.max(0.08, 1 - (dz / 420) * (dz / 420)));
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(1, 0.011, 8, 56, Math.PI), trussMat);
+        arch.position.set(0, 62, zPos);
+        arch.scale.set(520 * frac, 104 * frac, 1);
         stadiumGroup.add(arch);
       });
-      // Linear bright-white LED lighting strips hugging the dome ceiling (iconic Taipei Dome roof lights!)
+
+      // 2 Iconic Suspended Elliptical Catwalk Rings + Linear White LED Light Bars!
+      const catMat = new THREE.MeshStandardMaterial({ color: 0x3f4a5c, metalness: 0.65, roughness: 0.4 });
       RT.ledMats = [];
-      [-45, 0, 45].forEach(angDeg => {
-        const aRad = angDeg * DEG;
-        const lx = Math.sin(aRad) * 260, lz = 110 + Math.cos(aRad) * 290;
-        const dz = lz - 110, dx = lx;
-        const frac = Math.sqrt(Math.max(0.05, 1 - (dx / 520) ** 2 - (dz / 410) ** 2));
-        const lMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        RT.ledMats.push(lMat);
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(58, 3.2, 6.5), lMat);
-        strip.position.set(lx, 56 + 96 * frac, lz);
-        strip.lookAt(0, 0, 120);
-        stadiumGroup.add(strip);
+      [[270, 220, 138, 1.5], [355, 290, 122, 1.2]].forEach(([rx, rz, ry, tube]) => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1, tube / rx, 8, 64), catMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.scale.set(rx, rz, 1);
+        ring.position.set(0, ry, 135);
+        stadiumGroup.add(ring);
+        const ledRing = new THREE.Mesh(new THREE.TorusGeometry(1, (tube * 0.55) / rx, 6, 64), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        RT.ledMats.push(ledRing.material);
+        ledRing.rotation.x = Math.PI / 2;
+        ledRing.scale.set(rx - 3, rz - 3, 1);
+        ledRing.position.set(0, ry - 2.0, 135);
+        stadiumGroup.add(ledRing);
       });
-      // Secondary outer ring of dome ceiling floodlights visible at top of Catcher View
-      for (let i = 0; i < 12; i++) {
-        const ang = (i / 12) * Math.PI * 2;
-        const lx = Math.cos(ang) * 290, lz = 140 + Math.sin(ang) * 280;
-        const dz = lz - 110, dx = lx;
-        const frac = Math.sqrt(Math.max(0.05, 1 - (dx / 520) ** 2 - (dz / 410) ** 2));
-        const lMat = new THREE.MeshBasicMaterial({ color: 0xf4f8ff });
+
+      // Additional linear roof floodlight pods hugging the elliptical catwalk
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2;
+        const lx = Math.cos(ang) * 295, lz = 135 + Math.sin(ang) * 245;
+        const lMat = new THREE.MeshBasicMaterial({ color: 0xf6f9ff });
         RT.ledMats.push(lMat);
-        const bank = new THREE.Mesh(new THREE.BoxGeometry(26, 3.5, 6), lMat);
-        bank.position.set(lx, 56 + 94 * frac, lz); bank.lookAt(0, 0, 80);
+        const bank = new THREE.Mesh(new THREE.BoxGeometry(28, 3.2, 6.2), lMat);
+        bank.position.set(lx, 128, lz); bank.lookAt(0, 0, 110);
         stadiumGroup.add(bank);
       }
 
       // Indoor yellow foul poles rising cleanly from LF/RF corners
       [-45, 45].forEach(ang => {
         const d = E.fenceDist(45);
-        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 76, 10), new THREE.MeshStandardMaterial({ color: 0xffd600, emissive: 0x443600, roughness: 0.35 }));
-        p.position.set(tx(d * Math.sin(ang * DEG)), 38, d * Math.cos(ang * DEG)); stadiumGroup.add(p);
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 78, 10), new THREE.MeshStandardMaterial({ color: 0xffd600, emissive: 0x443600, roughness: 0.35 }));
+        p.position.set(tx(d * Math.sin(ang * DEG)), 39, d * Math.cos(ang * DEG)); stadiumGroup.add(p);
       });
 
-      // 3D Dugouts cleanly OUTSIDE 1B & 3B foul lines (parallel to foul lines)
+      // Curved Dark Padded Backstop Wall behind home plate
+      const backstopMat = new THREE.MeshStandardMaterial({ color: 0x0b121c, roughness: 0.85, side: THREE.DoubleSide });
+      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, -180, -135, 36, 36, 0, 12, 12, 1), backstopMat));
+      stadiumGroup.add(new THREE.Mesh(makeRibbonGeo(THREE, 135, 180, 36, 36, 0, 12, 12, 1), backstopMat));
+
+      // Refined 3D Sunken Dugouts with Dark Safety Railings cleanly OUTSIDE 1B & 3B foul lines
       const dugoutMat = new THREE.MeshStandardMaterial({ color: 0x161d2b, roughness: 0.6, metalness: 0.2 });
       const dugoutRoofMat = new THREE.MeshStandardMaterial({ color: 0x0b101b, roughness: 0.5, metalness: 0.4 });
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x8b95a5, metalness: 0.7, roughness: 0.3 });
       [-1, 1].forEach(side => {
         const dx = tx(side * 96), dz = 32;
-        const dug = new THREE.Mesh(new THREE.BoxGeometry(10, 7.5, 56), dugoutMat);
+        const dug = new THREE.Mesh(new THREE.BoxGeometry(10, 7.5, 58), dugoutMat);
         dug.position.set(dx, 3.75, dz); dug.rotation.y = -side * Math.PI * 0.25;
         dug.castShadow = true; dug.receiveShadow = true; stadiumGroup.add(dug);
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(12, 1.2, 59), dugoutRoofMat);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(12.5, 1.2, 60), dugoutRoofMat);
         roof.position.set(dx, 7.8, dz); roof.rotation.y = -side * Math.PI * 0.25;
         stadiumGroup.add(roof);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.2, 58), railMat);
+        rail.position.set(tx(side * 90), 2.4, dz); rail.rotation.y = -side * Math.PI * 0.25;
+        stadiumGroup.add(rail);
       });
 
       // Iconic Ultra-Wide Taipei Dome CF Scoreboard mounted CLEANLY ABOVE the pitch-dark Batter's Eye (y = 42..70)!
@@ -928,30 +987,41 @@
         return model;
       }
       RT._tint = tintCharacter;
-      // Full 360° wrapped CPBL Baseball Jersey CanvasTexture (thetaStart = -PI/2 -> u=0.25 front, u=0.75 back!)
+      // Full 360° wrapped Home/Away CPBL Baseball Jersey CanvasTexture (thetaStart = -PI/2 -> u=0.25 front, u=0.75 back!)
       const jerseyTexCache = {};
       function getFullJerseyTex(team, numStr) {
-        const key = `${team.id}_${numStr || '0'}`;
+        const u = teamUni(team);
+        const sideTag = team.side === 1 ? 'H' : 'A';
+        const key = `${team.id}_${sideTag}_${numStr || '0'}`;
         if (jerseyTexCache[key]) return jerseyTexCache[key];
         const c = document.createElement('canvas'); c.width = 512; c.height = 256;
         const g = c.getContext('2d');
-        g.fillStyle = team.color; g.fillRect(0, 0, 512, 256);
+        g.fillStyle = u.jersey; g.fillRect(0, 0, 512, 256);
+        // Optional authentic home pinstripes!
+        if (u.stripe) {
+          g.fillStyle = u.stripe;
+          g.globalAlpha = 0.28;
+          for (let sx = 0; sx < 512; sx += 16) g.fillRect(sx, 0, 2.2, 256);
+          g.globalAlpha = 1.0;
+        }
         // Subtle woven mesh cloth grain
         for (let i = 0; i < 3200; i++) {
           g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.05)';
           g.fillRect(Math.random() * 512, Math.random() * 256, 2, 2);
         }
-        // Collar V-neck trim at top (no dark vertical side gussets that crease sideways!)
-        g.fillStyle = team.color2; g.fillRect(0, 0, 512, 18);
+        // Collar V-neck trim at top
+        g.fillStyle = u.accent; g.fillRect(0, 0, 512, 18);
         g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(0, 18, 512, 3);
         // FRONT (centered at x = 128 -> u = 0.25)
-        g.fillStyle = team.color2; g.fillRect(124, 18, 8, 238);
+        g.fillStyle = u.accent; g.fillRect(124, 18, 8, 238);
         g.fillStyle = 'rgba(255,255,255,0.65)'; g.fillRect(121, 18, 2, 238); g.fillRect(133, 18, 2, 238);
         // Tiny shirt buttons
         g.fillStyle = '#f4f4f4';
         for (let by = 44; by < 220; by += 36) { g.beginPath(); g.arc(128, by, 3, 0, Math.PI * 2); g.fill(); }
-        g.fillStyle = team.text || '#ffffff';
-        g.strokeStyle = 'rgba(0,0,0,0.38)'; g.lineWidth = 5;
+        const lightJersey = u.jersey.toUpperCase() === '#F5F6F8' || u.jersey.toUpperCase() === '#F2C200';
+        g.fillStyle = u.text || '#ffffff';
+        g.strokeStyle = lightJersey ? 'rgba(0,0,0,0.16)' : 'rgba(0,0,0,0.42)';
+        g.lineWidth = lightJersey ? 3 : 5;
         g.font = '900 46px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.strokeText(team.abbr, 128, 96); g.fillText(team.abbr, 128, 96);
         // BACK (centered at x = 384 -> u = 0.75)
@@ -1029,6 +1099,7 @@
           capMats: [],
           jerseyMats: [],
           accentMats: [],
+          pantsMats: [],
           torsoMat: null,
           heldBall: null,
           lastKey: '',
@@ -1059,6 +1130,7 @@
         gearRefs.jerseyMats.push(mJersey);
         gearRefs.accentMats.push(mAccent);
         gearRefs.capMats.push(mCap);
+        gearRefs.pantsMats.push(mPants);
         gearRefs.torsoMat = mTorso;
 
         const UP = new THREE.Vector3(0, 1, 0);
@@ -1261,12 +1333,15 @@
         if (!wrapper || !wrapper.userData.gear) return;
         const gr = wrapper.userData.gear;
         if (gr.heldBall) gr.heldBall.visible = !!showHeldBall;
-        const key = `${team.id}_${playerIdx || 0}`;
+        const u = teamUni(team);
+        const sideTag = team.side === 1 ? 'H' : 'A';
+        const key = `${team.id}_${sideTag}_${playerIdx || 0}`;
         if (gr.lastKey === key) return;
         gr.lastKey = key;
-        gr.capMats.forEach(m => setHexLin(m.color, team.color2));
-        gr.jerseyMats.forEach(m => setHexLin(m.color, team.color));
-        gr.accentMats.forEach(m => setHexLin(m.color, team.color2));
+        gr.capMats.forEach(m => setHexLin(m.color, u.cap));
+        gr.jerseyMats.forEach(m => setHexLin(m.color, u.jersey));
+        gr.accentMats.forEach(m => setHexLin(m.color, u.accent));
+        if (gr.pantsMats) gr.pantsMats.forEach(m => setHexLin(m.color, u.pants));
         if (gr.torsoMat) {
           const numPool = ['1', '9', '24', '39', '46', '66', '74', '90', '98'];
           const numStr = numPool[(playerIdx || 0) % numPool.length];

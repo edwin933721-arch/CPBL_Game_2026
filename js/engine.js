@@ -87,6 +87,7 @@
     const t = {
       id: def.id, name: def.name, en: def.en, short: def.short, abbr: def.abbr,
       color: def.color, color2: def.color2, text: def.text || '#fff',
+      homeUni: def.homeUni || null, awayUni: def.awayUni || null,
       lineup: (customLineup || def.lineup).map(hitter), bench: (customBench || def.bench || []).map(hitter),
       rotation: def.sp.map(pitcher), bullpen: def.rp.map(pitcher),
       usedHitters: [],
@@ -150,6 +151,7 @@
       ];
       this.teams.forEach((t, i) => {
         t.side = i; t.order = 0; t.runs = 0; t.hits = 0; t.errors = 0; t.line = [];
+        t.uni = (i === 1 ? t.homeUni : t.awayUni) || { jersey: t.color, accent: t.color2, cap: t.color2, pants: i === 1 ? '#F2F2EE' : '#CFD4DC', text: t.text || '#fff', stripe: null };
         t.pitcher = t.rotation[(i === 0 ? this.opt.awaySP : this.opt.homeSP) || 0];
         t.usedPitchers = [t.pitcher];
         t.all = [...t.lineup, ...t.bench, ...t.rotation, ...t.bullpen];

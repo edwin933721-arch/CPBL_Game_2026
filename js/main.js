@@ -68,7 +68,8 @@
   let muted = false;
   let todIdx = 0;
   const TOD_MODES = ['bright', 'warm', 'show'];
-  const TOD_ICONS = ['🏟️', '☀️', '✨'];
+  const TOD_LABELS_ZH = ['標準', '暖光', '聚光'];
+  const TOD_LABELS_EN = ['STD', 'WARM', 'SHOW'];
   let lastTime = 0;
 
   // Custom pre-game lineups (cloned arrays; never mutate CPBL_TEAMS originals)
@@ -545,7 +546,7 @@
     showHud(true);
     S.setAmbience(true);
     if ($('mpBadge')) {
-      $('mpBadge').textContent = `🟢 ${MP.roomCode} · ${MP.role === 'host' ? I.t('mpRoleHost') : I.t('mpRoleGuest')}`;
+      $('mpBadge').textContent = `${MP.roomCode} · ${MP.role === 'host' ? I.t('mpRoleHost') : I.t('mpRoleGuest')}`;
       $('mpBadge').classList.remove('hidden');
     }
     if ($('mpChatBar')) $('mpChatBar').classList.remove('hidden');
@@ -1665,7 +1666,6 @@
       muted = !muted;
       S.setMuted(muted);
       $('muteBtn').classList.toggle('off', muted);
-      $('muteBtn').textContent = muted ? '🔇' : '🔊';
       return;
     }
     if (e.code === 'KeyN') {
@@ -1764,7 +1764,7 @@
     todIdx = (todIdx + 1) % TOD_MODES.length;
     const mode = TOD_MODES[todIdx];
     const btn = $('todBtn');
-    if (btn) btn.textContent = TOD_ICONS[todIdx];
+    if (btn) btn.textContent = (I.lang === 'en' ? TOD_LABELS_EN : TOD_LABELS_ZH)[todIdx];
     if (RT && RT.setTimeOfDay && RT.ready) RT.setTimeOfDay(mode);
     S.click();
   }
@@ -1911,7 +1911,6 @@
     muted = !muted;
     S.setMuted(muted);
     $('muteBtn').classList.toggle('off', muted);
-    $('muteBtn').textContent = muted ? '🔇' : '🔊';
   });
   $('menuBtn').addEventListener('click', () => { S.init(); togglePause(); });
   $('resumeBtn').addEventListener('click', () => { S.click(); resumeGame(); });

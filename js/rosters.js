@@ -14,6 +14,8 @@ window.CPBL_TEAMS = [
   {
     id: 'brothers', name: '中信兄弟', en: 'CTBC Brothers', short: '兄弟', abbr: 'CTBC',
     color: '#F2C200', color2: '#151515', text: '#151515', city: '台中',
+    homeUni: { jersey: '#F2C200', accent: '#0D2240', cap: '#0D2240', pants: '#F2F2EE', text: '#0D2240', stripe: null },
+    awayUni: { jersey: '#0D2240', accent: '#F2C200', cap: '#0D2240', pants: '#CFD4DC', text: '#F2C200', stripe: null },
     lineup: [
       ['岳政華', 'Yueh Cheng-Hua', 'CF', 'L', 72, 45, 60, 85, 78, 66],
       ['江坤宇', 'Chiang Kun-Yu', 'SS', 'R', 78, 50, 68, 70, 92, 80],
@@ -55,6 +57,8 @@ window.CPBL_TEAMS = [
   {
     id: 'lions', name: '統一7-ELEVEn獅', en: 'Uni-President Lions', short: '統一獅', abbr: 'UNI',
     color: '#F37021', color2: '#0F4D3A', text: '#ffffff', city: '台南',
+    homeUni: { jersey: '#F5F6F8', accent: '#F37021', cap: '#0F4D3A', pants: '#F2F2EE', text: '#F37021', stripe: '#F37021' },
+    awayUni: { jersey: '#F37021', accent: '#0F4D3A', cap: '#0F4D3A', pants: '#CFD4DC', text: '#FFFFFF', stripe: null },
     lineup: [
       ['陳傑憲', 'Chen Chieh-Hsien', 'RF', 'L', 90, 50, 80, 75, 82, 70],
       ['邱智呈', 'Chiu Chih-Cheng', 'CF', 'L', 70, 55, 58, 72, 75, 68],
@@ -95,6 +99,8 @@ window.CPBL_TEAMS = [
   {
     id: 'monkeys', name: '樂天桃猿', en: 'Rakuten Monkeys', short: '樂天', abbr: 'RKM',
     color: '#8E1B3A', color2: '#C9A04A', text: '#ffffff', city: '桃園',
+    homeUni: { jersey: '#F5F6F8', accent: '#8E1B3A', cap: '#8E1B3A', pants: '#F2F2EE', text: '#8E1B3A', stripe: '#8E1B3A' },
+    awayUni: { jersey: '#8E1B3A', accent: '#C9A04A', cap: '#8E1B3A', pants: '#CFD4DC', text: '#FFFFFF', stripe: null },
     lineup: [
       ['陳晨威', 'Chen Chen-Wei', 'CF', 'L', 76, 55, 60, 88, 80, 72],
       ['林子偉', 'Lin Tzu-Wei', 'SS', 'L', 72, 62, 62, 74, 76, 74],
@@ -135,6 +141,8 @@ window.CPBL_TEAMS = [
   {
     id: 'guardians', name: '富邦悍將', en: 'Fubon Guardians', short: '富邦', abbr: 'FBG',
     color: '#1F4E9E', color2: '#0A1F44', text: '#ffffff', city: '新莊',
+    homeUni: { jersey: '#F5F6F8', accent: '#163F8A', cap: '#0A1F44', pants: '#F2F2EE', text: '#163F8A', stripe: null },
+    awayUni: { jersey: '#163F8A', accent: '#58A6FF', cap: '#0A1F44', pants: '#CFD4DC', text: '#FFFFFF', stripe: null },
     lineup: [
       ['申皓瑋', 'Shen Hao-Wei', 'CF', 'R', 70, 50, 60, 82, 78, 70],
       ['王勝偉', 'Wang Sheng-Wei', '2B', 'R', 68, 40, 64, 74, 82, 72],
@@ -175,6 +183,8 @@ window.CPBL_TEAMS = [
   {
     id: 'dragons', name: '味全龍', en: 'Wei Chuan Dragons', short: '味全', abbr: 'WCD',
     color: '#D0112B', color2: '#5A0A14', text: '#ffffff', city: '台北',
+    homeUni: { jersey: '#F5F6F8', accent: '#D0112B', cap: '#D0112B', pants: '#F2F2EE', text: '#D0112B', stripe: '#D0112B' },
+    awayUni: { jersey: '#D0112B', accent: '#3B0810', cap: '#D0112B', pants: '#CFD4DC', text: '#FFFFFF', stripe: null },
     lineup: [
       ['郭天信', 'Kuo Tien-Hsin', 'CF', 'L', 74, 40, 60, 90, 82, 70],
       ['李凱威', 'Li Kai-Wei', '2B', 'L', 72, 48, 64, 68, 86, 72],
@@ -215,6 +225,8 @@ window.CPBL_TEAMS = [
   {
     id: 'hawks', name: '台鋼雄鷹', en: 'TSG Hawks', short: '台鋼', abbr: 'TSG',
     color: '#0E6B54', color2: '#C99A2E', text: '#ffffff', city: '高雄',
+    homeUni: { jersey: '#F5F6F8', accent: '#0E6B54', cap: '#0E6B54', pants: '#F2F2EE', text: '#0E6B54', stripe: '#C99A2E' },
+    awayUni: { jersey: '#0E6B54', accent: '#C99A2E', cap: '#0E6B54', pants: '#CFD4DC', text: '#FFFFFF', stripe: null },
     lineup: [
       ['曾子祐', 'Tseng Tzu-Yu', 'SS', 'R', 70, 55, 58, 75, 78, 76],
       ['陳文杰', 'Chen Wen-Chieh', 'CF', 'L', 70, 48, 60, 82, 84, 72],

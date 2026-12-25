@@ -179,7 +179,7 @@ table.box .rhe { font-weight: 900; background: rgba(255,255,255,.06); }
 
 .lineup-tip { text-align: center; font-size: 13px; color: #cfe0ff; opacity: .88; margin-bottom: 2px; }
 .lineup-cols { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; overflow: hidden; }
-.lineup-cols > div { display: flex; flex-direction: column; min-height: 0; max-height: 495px; overflow-y: auto; padding-right: 4px; }
+.lineup-cols > div { display: flex; flex-direction: column; min-height: 0; max-height: 495px; overflow-y: auto; padding-right: 4px; touch-action: pan-y; }
 .lineup-cols h3 { margin: 0 0 6px; font-size: 14px; color: #ffd740; }
 .lrow { display: flex; align-items: center; gap: 7px; padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,.06); margin-bottom: 4px; cursor: pointer; border: 1.5px solid transparent; font-size: 13px; }
 .lrow:hover { background: rgba(255,255,255,.12); }
@@ -198,7 +198,7 @@ table.box .rhe { font-weight: 900; background: rgba(255,255,255,.06); }
 .rtab { font: inherit; font-size: 14px; font-weight: 800; padding: 8px 18px; border-radius: 9px; border: 1.5px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #cfe0ff; cursor: pointer; }
 .rtab:hover { background: rgba(255,255,255,.14); }
 .rtab.sel { background: linear-gradient(180deg, #ffd740, #ffab00); color: #111; border-color: #fff; }
-#bullpenList { max-height: 465px; overflow-y: auto; padding-right: 4px; }
+#bullpenList { max-height: 465px; overflow-y: auto; padding-right: 4px; touch-action: pan-y; }
 .roster-note { text-align: center; padding: 26px 12px; opacity: .78; font-size: 15px; }
 
 /* ---------- Multiplayer Lobby, Loading Pill & Reactions ---------- */
@@ -215,7 +215,7 @@ table.box .rhe { font-weight: 900; background: rgba(255,255,255,.06); }
 .mp-code-lbl { font-size: 12px; opacity: .75; margin-top: 8px; }
 #mpRoomCodeDisp { font-size: 36px; font-weight: 900; letter-spacing: 3px; color: #64ffda; background: rgba(0,0,0,0.35); border-radius: 10px; padding: 8px; border: 1.5px solid rgba(100,255,218,0.4); user-select: text; }
 .mp-input { font: inherit; font-size: 24px; font-weight: 900; letter-spacing: 2px; text-align: center; padding: 10px 12px; border-radius: 10px;
-  background: rgba(8,14,32,0.9); color: #fff; border: 2px solid rgba(255,255,255,0.28); text-transform: uppercase; user-select: text; }
+  background: rgba(8,14,32,0.9); color: #fff; border: 2px solid rgba(255,255,255,0.28); text-transform: uppercase; user-select: text; -webkit-user-select: text; touch-action: manipulation; }
 .mp-input:focus { outline: none; border-color: #64ffda; }
 .mp-status { text-align: center; font-size: 14px; font-weight: 700; min-height: 22px; color: #ffe082; margin: 6px 0; }
 .mp-conn-bar { display: flex; justify-content: center; align-items: center; gap: 12px; font-weight: 900; font-size: 15px; color: #69f0ae; background: rgba(105,240,174,0.12); border: 1px solid rgba(105,240,174,0.38); border-radius: 999px; padding: 6px 18px; align-self: center; }

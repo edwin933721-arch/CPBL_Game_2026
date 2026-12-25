@@ -397,7 +397,12 @@
     mpToastTimer = setTimeout(() => el.classList.add('hidden'), dur || 1800);
   }
 
-  function openMpModal(prefillCode) {
+  function setMpBusy(busy) {
+    if ($('mpHostBtn')) $('mpHostBtn').disabled = !!busy;
+    if ($('mpJoinBtn')) $('mpJoinBtn').disabled = !!busy;
+  }
+
+  function openMpModal(prefillCode, autoJoin) {
     mode = 'mp';
     state = 'menu';
     S.setAmbience(false);
@@ -406,8 +411,12 @@
     $('mpLobbyView').classList.add('hidden');
     $('mpHostBox').classList.add('hidden');
     $('mpStatusMsg').textContent = '';
+    setMpBusy(false);
     if (prefillCode) $('mpCodeInput').value = prefillCode;
     showScreen('mpModal');
+    if (autoJoin && prefillCode) {
+      MP.joinRoom(prefillCode, handleMpEvent);
+    }
   }
 
   function renderMpLobby() {
@@ -492,7 +501,7 @@
     const awayDraft = cfg.awayDraft || customRosters[awayDef.id] || null;
     const homeDraft = cfg.homeDraft || customRosters[homeDef.id] || null;
     game = new E.Game(awayDef, homeDef, {
-      innings: mpInningsVal, userSide, difficulty: 'veteran', mp: true,
+      innings: mpInningsVal, userSide, role: 'both', difficulty: 'veteran', mp: true,
       awaySP: mpAwaySPIdx, homeSP: mpHomeSPIdx,
       awayLineup: awayDraft ? awayDraft.lineup.map(r => r.slice()) : null,
       awayBench: awayDraft ? awayDraft.bench.map(r => r.slice()) : null,
@@ -566,6 +575,7 @@
     if (!game || !game.isUserPitching() || !curPitch) return;
     mpPendingSwing = null;
     mpWaitSwing = false;
+    swingTaken = true;
     stealArmed = !!msg.steal;
     E.seedRng(msg.resolveSeed);
     const contact = msg.swung ? game.userContact(curPitch, msg.pci, msg.tn, msg.type) : null;
@@ -574,20 +584,37 @@
   }
 
   function handleMpEvent(ev) {
-    if (ev.type === 'hosting') {
+    if (ev.type === 'loading_sdk') {
+      setMpBusy(true);
+      $('mpStatusMsg').textContent = I.t('mpLoadingSdk');
+    } else if (ev.type === 'creating') {
+      setMpBusy(true);
+      $('mpStatusMsg').textContent = I.t('mpCreating');
+    } else if (ev.type === 'hosting') {
+      setMpBusy(false);
       $('mpHostBox').classList.remove('hidden');
       $('mpRoomCodeDisp').textContent = ev.code;
       $('mpStatusMsg').textContent = I.t('mpHosting', ev.code, ev.transport);
     } else if (ev.type === 'connecting') {
+      setMpBusy(true);
       $('mpStatusMsg').textContent = I.t('mpConnecting', ev.code);
     } else if (ev.type === 'connected') {
+      setMpBusy(false);
       S.lock();
       renderMpLobby();
       sendMpLobby();
     } else if (ev.type === 'error') {
-      $('mpStatusMsg').textContent = ev.error === 'INVALID_CODE' ? I.t('mpInvalidCode') :
-        (ev.error === 'ROOM_NOT_FOUND' ? I.t('mpNotFound') : ev.error);
+      setMpBusy(false);
+      const errMap = {
+        INVALID_CODE: 'mpInvalidCode',
+        ROOM_NOT_FOUND: 'mpNotFound',
+        SDK_LOAD_FAILED: 'mpSdkFailed',
+        SERVER_TIMEOUT: 'mpServerTimeout',
+        NAT_TIMEOUT: 'mpNatTimeout',
+      };
+      $('mpStatusMsg').textContent = errMap[ev.error] ? I.t(errMap[ev.error]) : ev.error;
     } else if (ev.type === 'disconnected') {
+      setMpBusy(false);
       showMpToast(I.t('mpOpponentLeft'), 3200);
       if (state === 'menu') {
         $('mpStatusMsg').textContent = I.t('mpOpponentLeft');
@@ -876,9 +903,10 @@
     if (mode === 'mp') {
       const resolveSeed = randSeed();
       E.seedRng(resolveSeed);
-      const contact = game.userContact(curPitch, pci, tn, effType);
-      MP.send({ t: 'swing', swung: true, type: effType, pci: { ...pci }, tn, steal: stealArmed, resolveSeed });
-      swingPendingResult = { contact, swung: true, tn };
+      const pciSnap = { ...pci };
+      const contact = game.userContact(curPitch, pciSnap, tn, effType);
+      MP.send({ t: 'swing', swung: true, type: effType, pci: pciSnap, tn, steal: stealArmed, resolveSeed });
+      swingPendingResult = { contact, swung: true, tn, resolveSeed, pci: pciSnap, effType };
       if (flightU >= 0.88) finishPitch(contact, true, tn);
       return;
     }
@@ -1743,11 +1771,36 @@
   });
   if ($('mpHostBtn')) $('mpHostBtn').addEventListener('click', () => { S.init(); S.click(); MP.hostRoom(handleMpEvent); });
   if ($('mpJoinBtn')) $('mpJoinBtn').addEventListener('click', () => { S.init(); S.click(); MP.joinRoom($('mpCodeInput').value, handleMpEvent); });
+  if ($('mpCodeInput')) $('mpCodeInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      S.init(); S.click();
+      MP.joinRoom($('mpCodeInput').value, handleMpEvent);
+    }
+  });
   if ($('mpCopyBtn')) $('mpCopyBtn').addEventListener('click', () => {
     const url = MP.inviteUrl(MP.roomCode);
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).catch(() => {});
-    $('mpCopyBtn').textContent = I.t('mpCopied');
-    setTimeout(() => { $('mpCopyBtn').textContent = I.t('mpCopyInvite'); }, 1800);
+    const done = () => {
+      $('mpCopyBtn').textContent = I.t('mpCopied');
+      setTimeout(() => { $('mpCopyBtn').textContent = I.t('mpCopyInvite'); }, 1800);
+    };
+    const fallbackCopy = () => {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      done();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(done).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
   });
   if ($('mpBackBtn')) $('mpBackBtn').addEventListener('click', () => { S.click(); openTitle(); });
   if ($('mpLeaveBtn')) $('mpLeaveBtn').addEventListener('click', () => { S.click(); openTitle(); });
@@ -1939,7 +1992,15 @@
       if (ballTrail.length > 9) ballTrail.shift();
 
       if (swingPendingResult && flightU >= 0.96) {
-        finishPitch(swingPendingResult.contact, swingPendingResult.swung, swingPendingResult.tn);
+        if (mode === 'mp' && swingPendingResult.resolveSeed != null) {
+          E.seedRng(swingPendingResult.resolveSeed);
+          const c = swingPendingResult.swung
+            ? game.userContact(curPitch, swingPendingResult.pci, swingPendingResult.tn, swingPendingResult.effType)
+            : null;
+          finishPitch(c, swingPendingResult.swung, swingPendingResult.tn);
+        } else {
+          finishPitch(swingPendingResult.contact, swingPendingResult.swung, swingPendingResult.tn);
+        }
         return;
       }
       if (mode === 'mp' && !game.isUserBatting() && flightU >= 0.98 && !swingTaken) {
@@ -2103,7 +2164,7 @@
   renderTeamStrip();
   try {
     const qRoom = new URLSearchParams(window.location.search).get('room');
-    if (qRoom) openMpModal(qRoom);
+    if (qRoom) openMpModal(qRoom, true);
   } catch (e) {}
   requestAnimationFrame(loop);
 })();

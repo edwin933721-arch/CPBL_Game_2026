@@ -215,6 +215,9 @@ table.box .rhe { font-weight: 900; background: rgba(255,255,255,.06); }
 .btn.mp-btn { background: linear-gradient(180deg, #00897b, #005b4f); border-color: #64ffda; font-size: 19px; padding: 13px;
   box-shadow: 0 6px 20px rgba(0,137,123,0.42); }
 .btn.mp-btn:hover { background: linear-gradient(180deg, #26a69a, #00695c); }
+.btn.local2p-btn { background: linear-gradient(180deg, #3949ab, #1a237e); border-color: #ffd54f; font-size: 19px; padding: 13px;
+  box-shadow: 0 6px 20px rgba(57,73,171,0.42); }
+.btn.local2p-btn:hover { background: linear-gradient(180deg, #5c6bc0, #283593); }
 .mp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 12px 0; }
 .mp-card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.16); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; text-align: center; }
 .mp-card h3 { margin: 0; font-size: 20px; color: #ffd740; }
@@ -279,3 +282,33 @@ table.box .rhe { font-weight: 900; background: rgba(255,255,255,.06); }
   color: #111; border-color: #fff; box-shadow: 0 8px 24px rgba(255,193,7,0.55); }
 .tbtn-pick { min-width: 172px; height: 46px; font-size: 15px; letter-spacing: 1px;
   background: rgba(255,179,0,0.22); border-color: #ffd54f; color: #ffe082; }
+
+/* ---------- Baserunner & Fielding Throw Interactive Controls ---------- */
+#runCtrl { position: absolute; left: 16px; bottom: 224px; z-index: 16; pointer-events: auto;
+  background: rgba(8,14,28,0.90); backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255,255,255,0.25); border-radius: 12px; padding: 8px 10px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.52); }
+#fieldCtrl { position: absolute; right: 16px; bottom: 224px; z-index: 16; pointer-events: auto;
+  background: rgba(8,14,28,0.90); backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(255,255,255,0.25); border-radius: 12px; padding: 8px 10px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.52); }
+.ctrl-title { font-size: 11px; font-weight: 800; color: #ffe082; text-align: center; margin-bottom: 6px; letter-spacing: .8px; }
+.ctrl-row { display: flex; gap: 6px; }
+.rcbtn { font: inherit; font-size: 13px; font-weight: 900; padding: 8px 12px; border-radius: 8px;
+  border: 1.5px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.08); color: #fff; cursor: pointer; white-space: nowrap; }
+.rcbtn:hover:not(:disabled) { border-color: #ffd740; background: rgba(255,215,64,0.18); }
+.rcbtn.sel-adv { background: linear-gradient(180deg, #43a047, #1b5e20); border-color: #b9f6ca; color: #fff; }
+.rcbtn.sel-hold { background: linear-gradient(180deg, #fb8c00, #e65100); border-color: #ffe082; color: #fff; }
+.thr-diamond { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto; gap: 5px; width: 176px; }
+.thbtn { font: inherit; font-size: 12px; font-weight: 900; padding: 6px 8px; border-radius: 7px;
+  border: 1.5px solid rgba(255,255,255,0.32); background: rgba(255,255,255,0.09); color: #fff; cursor: pointer; white-space: nowrap; }
+.thbtn:hover:not(:disabled) { border-color: #ffd740; background: rgba(255,215,64,0.22); }
+.thbtn.sel { background: linear-gradient(180deg, #ffd54f, #f57f17); border-color: #fff; color: #111; }
+.thbtn:disabled { opacity: .45; cursor: not-allowed; }
+.th-2b { grid-column: 1 / 3; justify-self: center; min-width: 90px; }
+.th-3b { grid-column: 1; grid-row: 2; }
+.th-1b { grid-column: 2; grid-row: 2; }
+.th-hm { grid-column: 1 / 3; grid-row: 3; justify-self: center; min-width: 90px; }
+.stealth-btn { width: 100%; margin-top: 6px; font: inherit; font-size: 11px; font-weight: 800; padding: 5px 8px; border-radius: 6px;
+  border: 1px solid rgba(100,255,218,0.45); background: rgba(0,137,123,0.18); color: #a7ffeb; cursor: pointer; }
+.stealth-btn.on { background: rgba(0,137,123,0.48); border-color: #64ffda; color: #fff; }

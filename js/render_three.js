@@ -93,14 +93,19 @@
     g.moveTo(wx(0), wz(0)); g.lineTo(wx(E.fenceDist(45) * Math.sin(45 * DEG)), wz(E.fenceDist(45) * Math.cos(45 * DEG)));
     g.moveTo(wx(0), wz(0)); g.lineTo(wx(-E.fenceDist(45) * Math.sin(45 * DEG)), wz(E.fenceDist(45) * Math.cos(45 * DEG)));
     g.stroke();
-    // Coach's boxes near 1B & 3B
-    g.strokeStyle = 'rgba(255,255,255,0.62)'; g.lineWidth = 3.2;
-    [[-1, 63.6], [1, 63.6]].forEach(([s, d]) => {
-      const ang = s * 45 * DEG;
-      const cx = (d + 14) * Math.sin(ang) + s * 10, cz = (d + 14) * Math.cos(ang) - 10;
-      g.save(); g.translate(wx(cx), wz(cz)); g.rotate(-ang);
-      g.strokeRect(-14, -30, 28, 60);
-      g.restore();
+    // Official Rule 2.01 Coach's Boxes near 1B & 3B (exact world-coordinate projection, parallel to foul lines in foul territory)
+    g.strokeStyle = 'rgba(255,255,255,0.72)'; g.lineWidth = 3.5;
+    const S2 = Math.SQRT1_2;
+    [-1, 1].forEach(s => {
+      const ux = s * S2, uz = S2;       // along foul line toward OF
+      const nx = s * S2, nz = -S2;      // perpendicular outward into foul territory
+      const pt = (d, p) => [wx(d * ux + p * nx), wz(d * uz + p * nz)];
+      const c0 = pt(68, 14), c1 = pt(88, 14), c2 = pt(88, 24), c3 = pt(68, 24);
+      g.beginPath();
+      g.moveTo(c0[0], c0[1]); g.lineTo(c1[0], c1[1]);
+      g.lineTo(c2[0], c2[1]); g.lineTo(c3[0], c3[1]);
+      g.closePath();
+      g.stroke();
     });
     // Batter's & catcher's boxes
     g.strokeStyle = 'rgba(255,255,255,0.92)'; g.lineWidth = 4;

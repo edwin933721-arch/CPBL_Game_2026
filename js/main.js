@@ -89,6 +89,8 @@
   let cpuStealArmed = false;
   let cpuPickoffDoneThisPitch = false;
   let pciStyle = 'bat'; // 'bat' | 'frame'
+  let pendingPlay = null;
+  let stealthAim = true;
   let batMode = 'zone'; // 'zone' | 'timing'
   try {
     const savedBm = localStorage.getItem('cpbl_bat_mode');
@@ -167,7 +169,8 @@
   function updateBatActionsUI() {
     const bar = $('batActions');
     if (!bar) return;
-    const show = game && game.isUserBatting() && ['bat_wait', 'mp_wait_pitch', 'windup', 'flight'].includes(state);
+    const batStates = mode === 'local2p' ? ['windup', 'flight'] : ['bat_wait', 'mp_wait_pitch', 'windup', 'flight'];
+    const show = game && game.isUserBatting() && batStates.includes(state);
     bar.classList.toggle('hidden', !show);
     if (!show) return;
     const pwrBtn = $('pwrToggleBtn');
@@ -287,12 +290,12 @@
       hBtn.classList.toggle('customized', has);
       hBtn.textContent = I.t(has ? 'editLineupCustom' : 'editLineup');
     }
-    $('setupTitle').textContent = I.t(mode === 'watch' ? 'watchTitle' : 'setupTitle');
+    $('setupTitle').textContent = I.t(mode === 'watch' ? 'watchTitle' : (mode === 'local2p' ? 'local2pTitle' : 'setupTitle'));
     $('diffLabel').classList.toggle('hidden', mode === 'watch');
-    if ($('roleLabel')) $('roleLabel').classList.toggle('hidden', mode === 'watch');
+    if ($('roleLabel')) $('roleLabel').classList.toggle('hidden', mode === 'watch' || mode === 'local2p');
     if ($('batModeLabel')) $('batModeLabel').classList.toggle('hidden', mode === 'watch');
     if ($('optBatMode')) $('optBatMode').value = batMode;
-    document.querySelectorAll('.you').forEach(el => el.classList.toggle('hidden', mode === 'watch'));
+    document.querySelectorAll('.you').forEach(el => el.classList.toggle('hidden', mode === 'watch' || mode === 'local2p'));
   }
 
   // ------------------------------------------------------------------ Pre-Game Lineup Editor
@@ -414,6 +417,8 @@
     $('drumBtn').classList.add('off');
     if ($('mpBadge')) $('mpBadge').classList.add('hidden');
     if ($('mpChatBar')) $('mpChatBar').classList.add('hidden');
+    pendingPlay = null;
+    updateFieldControlsUI();
     lastTimingTn = null;
     hideTimingFeedback();
     updateTouchPadUI();
@@ -711,9 +716,9 @@
     const homeSP = +$('homeSP').value || 0;
     const innings = +$('optInnings').value || 9;
     const difficulty = $('optDiff').value || 'veteran';
-    const role = mode === 'watch' ? 'both' : ($('optRole') ? $('optRole').value : 'both');
+    const role = (mode === 'watch' || mode === 'local2p') ? 'both' : ($('optRole') ? $('optRole').value : 'both');
     if (mode !== 'watch' && $('optBatMode')) setBatMode($('optBatMode').value);
-    if (mode === 'watch') {
+    if (mode === 'watch' || mode === 'local2p') {
       userSide = null;
     } else {
       const checked = document.querySelector('input[name="userSide"]:checked');
@@ -723,12 +728,15 @@
     const awayDraft = customRosters[awayDef.id];
     const homeDraft = customRosters[homeDef.id];
     game = new E.Game(awayDef, homeDef, {
-      innings, userSide, role, batMode, difficulty, awaySP, homeSP,
+      innings, userSide, role, batMode, local2p: mode === 'local2p', difficulty, awaySP, homeSP,
       awayLineup: awayDraft ? awayDraft.lineup.map(r => r.slice()) : null,
       awayBench: awayDraft ? awayDraft.bench.map(r => r.slice()) : null,
       homeLineup: homeDraft ? homeDraft.lineup.map(r => r.slice()) : null,
       homeBench: homeDraft ? homeDraft.bench.map(r => r.slice()) : null,
     });
+    pendingPlay = null;
+    stealthAim = mode === 'local2p';
+    updateLocal2pBadge();
     stealArmed = false;
     powerMode = false;
     hitStop = 0;
@@ -823,11 +831,12 @@
       mittPos = { ...curTarget };
       state = 'pitch_aim';
       mpWaitSwing = false;
-      if (mode !== 'mp') cpuStealArmed = game.cpuWantSteal();
+      if (mode !== 'mp' && mode !== 'local2p') cpuStealArmed = game.cpuWantSteal();
       renderPitchPanel();
       $('pitchPanel').classList.remove('hidden');
       $('meter').classList.add('hidden');
-      setHint(I.t(game.canPickoff().length ? 'pitchPickHint' : 'pitchLockHint'));
+      updateLocal2pBadge();
+      setHint(I.t(mode === 'local2p' ? 'local2pPitchHint' : (game.canPickoff().length ? 'pitchPickHint' : 'pitchLockHint')));
     } else if (game.isUserBatting()) {
       hidePitchUI();
       if (mode === 'mp') {
@@ -877,10 +886,11 @@
         curPitch = game.makePitch(curPitchType, curTarget, meterQuality, 0.9);
         flightScale = 1.05;
       }
-      setHint('');
+      setHint(I.t(mode === 'local2p' ? 'local2pBatHint' : (batMode === 'timing' ? 'batTimingHint' : 'batHint')));
     }
     game.registerPitch();
     updatePitcherCard();
+    updateBatActionsUI();
     updateTouchPadUI();
   }
 
@@ -960,9 +970,89 @@
     }
   }
 
+  function updateLocal2pBadge() {
+    const b = $('mpBadge');
+    if (!b) return;
+    if (mode !== 'local2p' || !game) {
+      if (mode !== 'mp') b.classList.add('hidden');
+      return;
+    }
+    const pBat = game.half === 0 ? '1P' : '2P';
+    const pPitch = game.half === 0 ? '2P' : '1P';
+    b.textContent = I.t('local2pTurn', pBat, I.tShort(game.bat), pPitch, I.tShort(game.fld));
+    b.classList.remove('hidden');
+  }
+
+  function updateFieldControlsUI() {
+    const rEl = $('runCtrl'), fEl = $('fieldCtrl');
+    const active = state === 'field' && pendingPlay && !pendingPlay.committed && activePlay;
+    const showRun = !!(active && activePlay.canRunCtrl && (mode === 'local2p' || game.isUserBatting()));
+    const showFld = !!(active && activePlay.canThrowCtrl && (mode === 'local2p' || game.isUserPitching()));
+    if (rEl) {
+      rEl.classList.toggle('hidden', !showRun);
+      if (showRun) {
+        const rm = pendingPlay.opts.runMode;
+        if ($('runAdvBtn')) $('runAdvBtn').classList.toggle('sel-adv', rm === 'advance');
+        if ($('runHoldBtn')) $('runHoldBtn').classList.toggle('sel-hold', rm === 'hold');
+      }
+    }
+    if (fEl) {
+      fEl.classList.toggle('hidden', !showFld);
+      if (showFld) {
+        const curB = pendingPlay.opts.throwBase || activePlay.defaultThrowBase;
+        const locked = fieldT >= (activePlay.throwReleaseT || 99);
+        [1, 2, 3, 4].forEach(b => {
+          const btn = $('thr' + b + 'Btn');
+          if (!btn) return;
+          btn.classList.toggle('sel', curB === b);
+          btn.disabled = locked;
+        });
+      }
+    }
+  }
+
+  function recomputeInteractivePlay() {
+    if (!pendingPlay || pendingPlay.committed || !game) return;
+    E.seedRng(pendingPlay.seed);
+    const ev = game.resolvePlay(pendingPlay.contact, pendingPlay.traj, pendingPlay.opts);
+    activePlay = ev;
+    lastEv = ev;
+    timer = Math.max(0.8, ev.anim.dur - fieldT);
+    const main = I.t('playText', ev);
+    const sub = I.lang === 'zh' ? ev.text : ev.zh;
+    const cls = ev.kind === 'HR' ? 'hr' : (ev.hit ? 'hit' : '');
+    showMsg(main, sub, !ev.big, cls, 0);
+    updateFieldControlsUI();
+  }
+
+  function commitPendingPlay() {
+    if (!pendingPlay || pendingPlay.committed || !game || !activePlay) return null;
+    pendingPlay.committed = true;
+    const ev = game.applyPlay(activePlay);
+    E.resetRng();
+    lastEv = ev;
+    if (lastPitchCall) lastPitchCall.ev = ev;
+    pendingPlay = null;
+    updateFieldControlsUI();
+    updateHud();
+    return ev;
+  }
+
   function finishPitch(contact, swung, tn) {
     if (!curPitch) return;
-    const ev = game.resolvePitch(curPitch, contact, swung);
+    let ev = null;
+    let deferred = false;
+    if ((mode === 'play' || mode === 'local2p') && swung && contact && !contact.miss && !contact.foul) {
+      const traj = E.simBall(contact.ev, contact.la, contact.spray);
+      if (!traj.hr) {
+        const playSeed = randSeed();
+        E.seedRng(playSeed);
+        ev = game.resolvePlay(contact, traj, { throwBase: null, runMode: 'auto' });
+        pendingPlay = { contact, traj, seed: playSeed, opts: { throwBase: null, runMode: 'auto' }, committed: false };
+        deferred = true;
+      }
+    }
+    if (!ev) ev = game.resolvePitch(curPitch, contact, swung);
     lastEv = ev;
     swingPendingResult = null;
     const pt = E.PITCHES[curPitch.type];
@@ -983,6 +1073,7 @@
 
     if (ev.type === 'inplay') {
       stealArmed = false;
+      cpuStealArmed = false;
       updateBatActionsUI();
       const pwr = E.clamp((ev.bb.ev - 45) / 65, 0.25, 1);
       S.crack(pwr, false);
@@ -995,6 +1086,7 @@
       throwsCaughtCount = 0;
       state = 'field';
       timer = ev.anim.dur;
+      updateFieldControlsUI();
       if (ev.kind === 'HR') S.homeRun();
       else if (ev.hit) {
         const basesN = ev.kind === '3B' ? 3 : (ev.kind === '2B' ? 2 : 1);
@@ -1014,8 +1106,9 @@
       showMsg(main, sub, !ev.big, cls, 0);
       setHint(I.t('skipHint'));
       nextAction = () => {
+        const fin = deferred ? (commitPendingPlay() || ev) : ev;
         if (game.over) showFinal();
-        else if (ev.halfOver) { game.finishHalf(); updateHud(); if (game.over) showFinal(); else beginHalf(); }
+        else if (fin.halfOver) { game.finishHalf(); updateHud(); if (game.over) showFinal(); else beginHalf(); }
         else beginPA();
       };
       return;
@@ -1216,7 +1309,18 @@
       });
       h += `</div></div>`;
     }
+    if (mode === 'local2p') {
+      h += `<button class="stealth-btn ${stealthAim ? 'on' : ''}" id="stealthBtn">${I.t(stealthAim ? 'stealthOn' : 'stealthOff')}</button>`;
+    }
     el.innerHTML = h;
+    if ($('stealthBtn')) {
+      $('stealthBtn').addEventListener('click', e => {
+        e.stopPropagation();
+        S.click();
+        stealthAim = !stealthAim;
+        renderPitchPanel();
+      });
+    }
     el.querySelectorAll('.pbtn').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation();
@@ -1571,6 +1675,7 @@
 
   function simToNextPA() {
     if (!game || mode === 'mp' || state === 'menu' || state === 'final') return;
+    commitPendingPlay();
     pausedFrom = null;
     showScreen(null);
     S.setAmbience(true);
@@ -1592,6 +1697,7 @@
 
   function simToNextHalf() {
     if (!game || mode === 'mp' || state === 'menu' || state === 'final') return;
+    commitPendingPlay();
     pausedFrom = null;
     showScreen(null);
     S.setAmbience(true);
@@ -1608,6 +1714,7 @@
 
   function simToEndGame() {
     if (!game || mode === 'mp') return;
+    commitPendingPlay();
     game.simToEnd();
     pausedFrom = null;
     updateHud();
@@ -1617,6 +1724,8 @@
   function showFinal() {
     state = 'final';
     pausedFrom = null;
+    pendingPlay = null;
+    updateFieldControlsUI();
     S.setAmbience(false);
     hidePitchUI();
     hideTimingFeedback();
@@ -1786,9 +1895,16 @@
           renderPitchPanel();
           updatePitcherCard();
         }
-      } else if (e.code === 'Space') {
+      } else if (e.code === 'Space' && mode !== 'local2p') {
         e.preventDefault();
         lockPitchTarget();
+      } else if (e.code === 'Enter' && mode === 'local2p') {
+        e.preventDefault();
+        lockPitchTarget();
+      } else if (e.code === 'KeyH' && mode === 'local2p') {
+        stealthAim = !stealthAim;
+        S.click();
+        renderPitchPanel();
       } else if (e.code === 'KeyZ') {
         executePickoff(1, false);
       } else if (e.code === 'KeyX') {
@@ -1798,10 +1914,27 @@
       }
       return;
     }
-    if (state === 'pitch_meter' && e.code === 'Space') {
+    if (state === 'pitch_meter' && ((e.code === 'Space' && mode !== 'local2p') || (e.code === 'Enter' && mode === 'local2p'))) {
       e.preventDefault();
       releasePitchMeter();
       return;
+    }
+    if (state === 'field' && pendingPlay && !pendingPlay.committed && activePlay) {
+      const canThrow = (mode === 'local2p' || game.isUserPitching()) && activePlay.canThrowCtrl && fieldT < (activePlay.throwReleaseT || 99);
+      const canRun = (mode === 'local2p' || game.isUserBatting()) && activePlay.canRunCtrl;
+      if (canThrow) {
+        const baseMap = { Digit1: 1, KeyD: 1, Digit2: 2, KeyW: 2, Digit3: 3, KeyA: 3, Digit4: 4, KeyS: 4 };
+        if (baseMap[e.code]) {
+          pendingPlay.opts.throwBase = baseMap[e.code];
+          S.click();
+          recomputeInteractivePlay();
+          return;
+        }
+      }
+      if (canRun) {
+        if (e.code === 'KeyE') { pendingPlay.opts.runMode = 'advance'; S.click(); recomputeInteractivePlay(); return; }
+        if (e.code === 'KeyQ') { pendingPlay.opts.runMode = 'hold'; S.click(); recomputeInteractivePlay(); return; }
+      }
     }
     if (game && game.isUserBatting()) {
       if (e.code === 'KeyQ') {
@@ -1862,6 +1995,7 @@
       const go = btn.dataset.go;
       if (go === 'title') openTitle();
       else if (go === 'play') { mode = 'play'; openSetup(); }
+      else if (go === 'local2p') { mode = 'local2p'; setBatMode('timing'); openSetup(); }
       else if (go === 'mp') { openMpModal(); }
       else if (go === 'watch') { mode = 'watch'; openSetup(); }
       else if (go === 'howto') { S.setAmbience(false); showScreen('howto'); }
@@ -1990,6 +2124,23 @@
     const b = target ? target.from : occ[0];
     if (b) executePickoff(b, false);
   });
+  if ($('runAdvBtn')) $('runAdvBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    if (pendingPlay && !pendingPlay.committed) { pendingPlay.opts.runMode = 'advance'; S.click(); recomputeInteractivePlay(); }
+  });
+  if ($('runHoldBtn')) $('runHoldBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    if (pendingPlay && !pendingPlay.committed) { pendingPlay.opts.runMode = 'hold'; S.click(); recomputeInteractivePlay(); }
+  });
+  [1, 2, 3, 4].forEach(b => {
+    const btn = $('thr' + b + 'Btn');
+    if (btn) btn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (pendingPlay && !pendingPlay.committed && fieldT < (activePlay.throwReleaseT || 99)) {
+        pendingPlay.opts.throwBase = b; S.click(); recomputeInteractivePlay();
+      }
+    });
+  });
   $('drumBtn').addEventListener('click', toggleDrums);
   $('muteBtn').addEventListener('click', () => {
     S.init();
@@ -2050,13 +2201,25 @@
     if (pausedFrom || state === 'menu' || state === 'final') return;
     if (hitStop > 0) { hitStop = Math.max(0, hitStop - dt); return; }
 
+    // Arrow key pitch target aim in Local 2P mode
+    if (mode === 'local2p' && state === 'pitch_aim' && game && game.isUserPitching()) {
+      const pSpd = 2.4 * dt;
+      if (keys.ArrowLeft) curTarget.x -= pSpd;
+      if (keys.ArrowRight) curTarget.x += pSpd;
+      if (keys.ArrowUp) curTarget.y += pSpd;
+      if (keys.ArrowDown) curTarget.y -= pSpd;
+      const Z = E.ZONE;
+      curTarget.x = E.clamp(curTarget.x, Z.x0 - 0.9, Z.x1 + 0.9);
+      curTarget.y = E.clamp(curTarget.y, Z.y0 - 0.9, Z.y1 + 0.9);
+      mittPos = { ...curTarget };
+    }
     // keyboard PCI movement when batting
     if (game && game.isUserBatting() && ['bat_wait', 'mp_wait_pitch', 'windup', 'flight'].includes(state)) {
       const spd = 2.6 * dt;
-      if (keys.KeyA || keys.ArrowLeft) pci.x -= spd;
-      if (keys.KeyD || keys.ArrowRight) pci.x += spd;
-      if (keys.KeyW || keys.ArrowUp) pci.y += spd;
-      if (keys.KeyS || keys.ArrowDown) pci.y -= spd;
+      if (keys.KeyA || (mode !== 'local2p' && keys.ArrowLeft)) pci.x -= spd;
+      if (keys.KeyD || (mode !== 'local2p' && keys.ArrowRight)) pci.x += spd;
+      if (keys.KeyW || (mode !== 'local2p' && keys.ArrowUp)) pci.y += spd;
+      if (keys.KeyS || (mode !== 'local2p' && keys.ArrowDown)) pci.y -= spd;
       const Z = E.ZONE;
       pci.x = E.clamp(pci.x, Z.x0 - 0.55, Z.x1 + 0.55);
       pci.y = E.clamp(pci.y, Z.y0 - 0.55, Z.y1 + 0.55);
@@ -2160,6 +2323,7 @@
       }
     } else if (state === 'field') {
       fieldT += dt;
+      if (pendingPlay && !pendingPlay.committed) updateFieldControlsUI();
       if (!catchSoundPlayed && activePlay && activePlay.anim.catchT && fieldT >= activePlay.anim.catchT && activePlay.kind !== 'HR') {
         catchSoundPlayed = true;
         S.catchThud();
@@ -2210,12 +2374,12 @@
     }
     const isBatting = game.isUserBatting();
     const isPitching = game.isUserPitching();
-    const showPci = isBatting && batMode !== 'timing' && ['bat_wait', 'mp_wait_pitch', 'windup', 'flight'].includes(state);
-    const showTarget = isPitching && (state === 'pitch_aim' || state === 'pitch_meter');
+    const showPci = isBatting && batMode !== 'timing' && (mode === 'local2p' ? ['windup', 'flight'] : ['bat_wait', 'mp_wait_pitch', 'windup', 'flight']).includes(state);
+    const showTarget = isPitching && (state === 'pitch_aim' || state === 'pitch_meter') && !(mode === 'local2p' && stealthAim);
     const effPower = showPci && (powerMode || shiftHeld);
-    // Progressive Power Pros pitch landing prediction (readable early line, converges smoothly to true spot!)
+    // Progressive Power Pros pitch landing prediction (hidden in Local 2P so batter reads the real ball!)
     let landingRing = null;
-    if (isBatting && state === 'flight' && curPitch) {
+    if (isBatting && mode !== 'local2p' && state === 'flight' && curPitch) {
       const revMap = { rookie: 0.18, veteran: 0.25, allstar: 0.36, legend: 0.48 };
       const lockMap = { rookie: 0.84, veteran: 0.90, allstar: 0.95, legend: 0.98 };
       const revU = revMap[game.opt.difficulty] != null ? revMap[game.opt.difficulty] : 0.25;

@@ -106,6 +106,12 @@ select { font: inherit; font-size: 15px; padding: 6px 8px; border-radius: 6px; m
 .pbtn .pn small { display: block; font-weight: 400; opacity: .7; font-size: 11px; }
 .pbtn .pr { font-size: 12px; opacity: .85; text-align: right; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.pickoff-sec { margin-top: 8px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,0.14); }
+.pickoff-sec h5 { margin: 0 0 5px; font-size: 11px; letter-spacing: .8px; color: #ffe082; opacity: 0.9; }
+.pk-row { display: flex; gap: 5px; flex-wrap: wrap; }
+.pkbtn { flex: 1; min-width: 68px; font: inherit; font-size: 12px; font-weight: 800; padding: 6px 6px; border-radius: 7px;
+  border: 1.5px solid rgba(255,215,64,0.45); background: rgba(255,193,7,0.12); color: #ffe082; cursor: pointer; transition: all .1s; }
+.pkbtn:hover { background: rgba(255,193,7,0.28); border-color: #ffd740; color: #fff; }
 
 #meter { position: absolute; left: 800px; top: 360px; width: 34px; height: 240px; background: rgba(8,12,24,.85); border-radius: 8px; border: 2px solid rgba(255,255,255,.4); overflow: hidden; }
 #meterFill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, #2962ff, #82b1ff); opacity: .8; }
@@ -271,3 +277,5 @@ table.box .rhe { font-weight: 900; background: rgba(255,255,255,.06); }
   border-color: #64ffda; box-shadow: 0 8px 24px rgba(0,137,123,0.48); }
 .tbtn-pitch.release { background: linear-gradient(180deg, rgba(255,193,7,0.94), rgba(245,127,23,0.94));
   color: #111; border-color: #fff; box-shadow: 0 8px 24px rgba(255,193,7,0.55); }
+.tbtn-pick { min-width: 172px; height: 46px; font-size: 15px; letter-spacing: 1px;
+  background: rgba(255,179,0,0.22); border-color: #ffd54f; color: #ffe082; }

@@ -86,6 +86,8 @@
   let powerMode = false;
   let shiftHeld = false;
   let stealArmed = false;
+  let cpuStealArmed = false;
+  let cpuPickoffDoneThisPitch = false;
   let pciStyle = 'bat'; // 'bat' | 'frame'
   let batMode = 'zone'; // 'zone' | 'timing'
   try {
@@ -175,10 +177,16 @@
       pwrBtn.textContent = I.t('powerSwingBtn');
     }
     if (stBtn) {
-      const can = !!game.canSteal();
-      stBtn.disabled = !can;
-      stBtn.classList.toggle('active-steal', stealArmed && can);
-      stBtn.textContent = I.t('stealBtn');
+      const canSt = game.canSteal();
+      stBtn.disabled = !canSt;
+      stBtn.classList.toggle('active-steal', stealArmed && !!canSt);
+      if (canSt) {
+        const pct = Math.round(game.stealSuccessProb(canSt.from, null) * 100);
+        const held = ((game.pickoffs && game.pickoffs[canSt.from - 1]) || 0) > 0;
+        stBtn.textContent = I.t('stealProbFmt', pct, held);
+      } else {
+        stBtn.textContent = I.t('stealBtn');
+      }
     }
     const bmBtn = $('batModeBtn');
     if (bmBtn) {
@@ -686,6 +694,8 @@
         } else {
           mpPendingSwing = m;
         }
+      } else if (m.t === 'pickoff') {
+        executePickoff(m.base, true, m.pickSeed);
       }
     }
   }
@@ -801,6 +811,8 @@
     pciSwingType = 'normal';
     targetLocked = false;
     stealArmed = false;
+    cpuStealArmed = false;
+    cpuPickoffDoneThisPitch = false;
     updateHud();
     updateBatActionsUI();
 
@@ -811,10 +823,11 @@
       mittPos = { ...curTarget };
       state = 'pitch_aim';
       mpWaitSwing = false;
+      if (mode !== 'mp') cpuStealArmed = game.cpuWantSteal();
       renderPitchPanel();
       $('pitchPanel').classList.remove('hidden');
       $('meter').classList.add('hidden');
-      setHint(I.t('pitchLockHint'));
+      setHint(I.t(game.canPickoff().length ? 'pitchPickHint' : 'pitchLockHint'));
     } else if (game.isUserBatting()) {
       hidePitchUI();
       if (mode === 'mp') {
@@ -1019,9 +1032,11 @@
       else if (ev.type === 'walk') S.walk();
     }
 
-    // Check armed base steal on non-foul, non-walk, non-3rd-out pitches!
-    if (stealArmed && ev.type !== 'foul' && ev.type !== 'walk' && !(ev.type === 'k' && ev.halfOver)) {
+    // Check armed base steal (user batting OR CPU baserunner when user pitching) on non-foul, non-walk, non-3rd-out pitches!
+    const doSteal = stealArmed || cpuStealArmed;
+    if (doSteal && ev.type !== 'foul' && ev.type !== 'walk' && !(ev.type === 'k' && ev.halfOver)) {
       stealArmed = false;
+      cpuStealArmed = false;
       const stEv = game.attemptSteal(curPitch);
       updateBatActionsUI();
       if (stEv) {
@@ -1046,6 +1061,7 @@
       }
     }
     stealArmed = false;
+    cpuStealArmed = false;
     updateBatActionsUI();
 
     let sub = I.lang === 'zh' ? ev.text : ev.zh;
@@ -1190,6 +1206,16 @@
         <span class="pr">${kmh} ${I.t('pitchSpeedUnit')}<br/>${pt.r}</span>
       </button>`;
     });
+    const occ = game.canPickoff();
+    if (occ.length) {
+      const keyMap = { 1: 'Z', 2: 'X', 3: 'C' };
+      h += `<div class="pickoff-sec"><h5>${I.t('pickoffTitle')}</h5><div class="pk-row">`;
+      occ.forEach(b => {
+        const cnt = (game.pickoffs && game.pickoffs[b - 1]) || 0;
+        h += `<button class="pkbtn" data-pk="${b}">${I.t('pickoffBase', b, keyMap[b], cnt)}</button>`;
+      });
+      h += `</div></div>`;
+    }
     el.innerHTML = h;
     el.querySelectorAll('.pbtn').forEach(btn => {
       btn.addEventListener('click', e => {
@@ -1200,6 +1226,48 @@
         updatePitcherCard();
       });
     });
+    el.querySelectorAll('.pkbtn').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        S.init();
+        executePickoff(+btn.dataset.pk, false);
+      });
+    });
+  }
+
+  function executePickoff(baseNum, isRemote, remoteSeed) {
+    if (!game || !game.bases[baseNum - 1]) return;
+    if (!isRemote && game.isUserPitching() && state !== 'pitch_aim') return;
+    if (mode === 'mp' && !isRemote) {
+      const pickSeed = randSeed();
+      E.seedRng(pickSeed);
+      MP.send({ t: 'pickoff', base: baseNum, pickSeed });
+    } else if (mode === 'mp' && isRemote && remoteSeed != null) {
+      E.seedRng(remoteSeed);
+    }
+    const armed = game.isUserBatting() ? stealArmed : cpuStealArmed;
+    const pkEv = game.attemptPickoff(baseNum, armed);
+    if (!pkEv) return;
+    stealArmed = false;
+    hidePitchUI();
+    activePlay = pkEv;
+    fieldT = 0;
+    catchSoundPlayed = false;
+    throwsCaughtCount = 0;
+    state = 'field';
+    timer = pkEv.anim.dur;
+    if (pkEv.out) S.cheer(0.42, 1.8);
+    else if (pkEv.error) S.groan();
+    else S.pop(135);
+    showMsg(I.t('playText', pkEv), I.lang === 'zh' ? pkEv.text : pkEv.zh, !pkEv.big, pkEv.out ? 'k' : (pkEv.error ? 'hit' : ''), 0);
+    setHint(I.t('skipHint'));
+    updateHud();
+    updateTouchPadUI();
+    nextAction = () => {
+      if (game.over) showFinal();
+      else if (pkEv.halfOver) { game.finishHalf(); updateHud(); if (game.over) showFinal(); else beginHalf(); }
+      else preparePitch();
+    };
   }
 
   function hidePitchUI() {
@@ -1292,6 +1360,10 @@
       const isMeter = state === 'pitch_meter';
       $('tPitchBtn').classList.toggle('release', isMeter);
       $('tPitchBtn').textContent = I.t(isMeter ? 'touchRelease' : 'touchLock');
+    }
+    if ($('tPickBtn')) {
+      const showPick = showPitch && state === 'pitch_aim' && game.canPickoff().length > 0;
+      $('tPickBtn').classList.toggle('hidden', !showPick);
     }
   }
 
@@ -1717,6 +1789,12 @@
       } else if (e.code === 'Space') {
         e.preventDefault();
         lockPitchTarget();
+      } else if (e.code === 'KeyZ') {
+        executePickoff(1, false);
+      } else if (e.code === 'KeyX') {
+        executePickoff(2, false);
+      } else if (e.code === 'KeyC') {
+        executePickoff(3, false);
       }
       return;
     }
@@ -1905,6 +1983,13 @@
     if (state === 'pitch_aim') lockPitchTarget();
     else if (state === 'pitch_meter') releasePitchMeter();
   });
+  bindTouchAction('tPickBtn', () => {
+    if (state !== 'pitch_aim' || !game) return;
+    const target = game.canSteal();
+    const occ = game.canPickoff();
+    const b = target ? target.from : occ[0];
+    if (b) executePickoff(b, false);
+  });
   $('drumBtn').addEventListener('click', toggleDrums);
   $('muteBtn').addEventListener('click', () => {
     S.init();
@@ -1942,7 +2027,7 @@
         showMsg(I.t('playText', lastEv), sub, !lastEv.big, lastMsg?.cls || '', 0);
       }
       if (state === 'final') setHint('');
-      else if (state === 'pitch_aim') setHint(I.t('pitchLockHint'));
+      else if (state === 'pitch_aim') setHint(I.t(game.canPickoff().length ? 'pitchPickHint' : 'pitchLockHint'));
       else if (state === 'pitch_meter') setHint(I.t('pitchMeterHint'));
       else if (state === 'mp_wait_pitch') setHint(I.t('mpWaitPitch'));
       else if (mpWaitSwing) setHint(I.t('mpWaitSwing'));
@@ -1999,6 +2084,11 @@
       }
     } else if (state === 'bat_wait') {
       timer -= dt;
+      if (!cpuPickoffDoneThisPitch && mode !== 'mp' && game && game.isUserBatting() && timer <= 0.42) {
+        cpuPickoffDoneThisPitch = true;
+        const pkBase = game.cpuWantPickoff(stealArmed);
+        if (pkBase) { executePickoff(pkBase, false); return; }
+      }
       if (timer <= 0) startWindup();
     } else if (state === 'pitch_meter') {
       meterVal += meterDir * meterSpeed * dt;

@@ -1691,17 +1691,14 @@
         }
         rig.visible = true;
       });
-      // Live visible baserunners on 1B / 2B / 3B taking realistic leads (wider if stealing!)
-      const stealLead = st.stealArmed ? (ph > 0.65 ? 10 + (ph - 0.65) * 45 : 10) : 4.5;
-      const leadCoords = [
-        [E.BASES[1].x - stealLead * 0.55, E.BASES[1].z + stealLead * 0.55],
-        [E.BASES[2].x - stealLead * 0.62, E.BASES[2].z - stealLead * 0.45],
-        [E.BASES[3].x + stealLead * 0.55, E.BASES[3].z - stealLead * 0.55],
-      ];
+      // Live visible baserunners on 1B / 2B / 3B taking realistic leads (wider if stealing, tighter if held by pickoff!)
       for (let b = 0; b < 3; b++) {
         if (!g.bases[b]) continue;
         const rig = RT.fieldPool[poolIdx++]; if (!rig) break;
-        const [rx, rz] = leadCoords[b];
+        const pk = (g.pickoffs && g.pickoffs[b]) || 0;
+        const baseLead = st.stealArmed ? (ph > 0.65 ? 10 + (ph - 0.65) * 45 : 10) : Math.max(2.6, 4.8 - pk * 1.1);
+        const rx = b === 0 ? E.BASES[1].x - baseLead * 0.55 : (b === 1 ? E.BASES[2].x - baseLead * 0.62 : E.BASES[3].x + baseLead * 0.55);
+        const rz = b === 0 ? E.BASES[1].z + baseLead * 0.55 : (b === 1 ? E.BASES[2].z - baseLead * 0.45 : E.BASES[3].z - baseLead * 0.55);
         const breaking = st.stealArmed && ph > 0.68;
         applyTeamColors(rig, g.bat);
         rig.position.set(tx(rx), breaking ? Math.abs(Math.sin(swayT * 18)) * 0.4 : 0, rz);
@@ -1867,7 +1864,7 @@
     if (RT.batterGLB) RT.batterGLB.visible = false;
 
     const lastB = anim.ball[anim.ball.length - 1];
-    if (!isHR && play.type !== 'steal' && anim.catchT && t < anim.catchT && Math.hypot(lastB.x, lastB.z) > 130) {
+    if (!isHR && play.type !== 'steal' && play.type !== 'pickoff' && anim.catchT && t < anim.catchT && Math.hypot(lastB.x, lastB.z) > 130) {
       RT.landRing.visible = true;
       RT.landRing.position.set(tx(lastB.x), 0.25, lastB.z);
       const p = 1 + Math.sin(t * 14) * 0.14;

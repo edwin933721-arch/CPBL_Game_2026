@@ -162,6 +162,7 @@
       });
       this.inning = 1; this.half = 0; this.outs = 0; this.balls = 0; this.strikes = 0;
       this.bases = [null, null, null];
+      this.pickoffs = [0, 0, 0];
       this.over = false; this.tie = false; this.needHalfEnd = false;
       this.paFresh = true; this.newHalf = true;
       this.teams[0].line.push(0);
@@ -255,16 +256,43 @@
       if (this.bases[0] && !this.bases[1]) return { from: 1, to: 2, runner: this.bases[0] };
       return null;
     }
+    canPickoff() {
+      const res = [];
+      for (let b = 1; b <= 3; b++) if (this.bases[b - 1]) res.push(b);
+      return res;
+    }
+    stealSuccessProb(from, pitch) {
+      const runner = this.bases[from - 1];
+      if (!runner) return 0;
+      const fielders = this.fielders();
+      const catcher = (fielders.find(f => f.pos === 'C') || {}).player || { fld: 75, arm: 75 };
+      const cDef = (catcher.fld != null ? catcher.fld : 75) * 0.55 + (catcher.arm != null ? catcher.arm : 75) * 0.45;
+      // Unchecked steal probability purely driven by runner speed vs catcher defense (FLD + ARM)
+      let prob = 0.72 + (runner.spd - 70) * 0.0115 - (cDef - 75) * 0.0125;
+      if (from === 2) prob -= 0.05; // stealing 3B slightly harder
+      if (pitch && pitch.mph < 86) prob += 0.06; // off-speed pitch advantage
+      // Pickoff hold penalty (zero penalty when unchecked!)
+      const pk = (this.pickoffs && this.pickoffs[from - 1]) || 0;
+      if (pk === 1) prob -= 0.10;
+      else if (pk >= 2) prob -= 0.16;
+      return clamp(prob, 0.10, 0.94);
+    }
     attemptSteal(pitch) {
       const target = this.canSteal();
       if (!target) return null;
       const { from, to, runner } = target;
+      const pk = (this.pickoffs && this.pickoffs[from - 1]) || 0;
+      const prob = this.stealSuccessProb(from, pitch);
+      const safe = rand() < prob;
       const fielders = this.fielders();
-      const catcher = fielders.find(f => f.pos === 'C') || { player: { arm: 72 } };
-      const runT = 3.25 - (runner.spd - 50) * 0.015 + (to === 3 ? -0.15 : 0);
-      const thrT = 2.05 + (100 - catcher.player.arm) * 0.011 + (pitch && pitch.mph < 86 ? 0.14 : 0) + gauss() * 0.18;
-      const safe = runT < thrT;
+      const catcher = fielders.find(f => f.pos === 'C') || { player: { arm: 72, fld: 72 } };
+      const runBase = 3.18 - (runner.spd - 50) * 0.012 + (to === 3 ? -0.12 : 0) + pk * 0.08;
+      const thrBase = 2.15 + (100 - catcher.player.arm) * 0.008 + (100 - (catcher.player.fld || 72)) * 0.006;
+      const margin = 0.18 + rand() * 0.28;
+      const runT = safe ? Math.min(runBase, thrBase - margin) : Math.max(runBase, thrBase + margin);
+      const thrT = Math.max(1.35, thrBase);
       this.bases[from - 1] = null;
+      if (this.pickoffs) { this.pickoffs[from - 1] = 0; this.pickoffs[to - 1] = 0; }
       if (safe) {
         this.bases[to - 1] = runner;
       } else {
@@ -275,6 +303,7 @@
       if (this.outs >= 3) {
         this.outs = 3;
         this.bases = [null, null, null];
+        this.pickoffs = [0, 0, 0];
         halfOver = true;
         this.needHalfEnd = true;
       }
@@ -299,17 +328,154 @@
         moveStealF('SS', 0.25, -45, 92, 20);
       }
       anim.throws.push({ t0: 0.55, t1: thrT, from: { x: 0, z: 0 }, to: { x: E.BASES[to].x, z: E.BASES[to].z }, fromPos: 'C', toPos: coverPos });
-      anim.runners.push({ p: runner, keys: runKeys(from, to, 0.05, runT), out: !safe, slide: true });
+      anim.runners.push({ p: runner, keys: runKeys(from, to, 0.05, Math.max(1.2, runT)), out: !safe, slide: true });
       [1, 2, 3].forEach(b => {
         if (b !== from && this.bases[b - 1]) {
           anim.runners.push({ p: this.bases[b - 1], keys: [{ t: 0, ...E.BASES[b] }] });
         }
       });
+      const pct = Math.round(prob * 100);
+      const heldTagEn = pk > 0 ? ', held' : '';
+      const heldTagZh = pk > 0 ? '，牽制後' : '';
       return {
-        type: 'steal', safe, from, to, runner, halfOver, anim, big: true,
-        text: safe ? `Stolen base! (${to}B)` : `Caught stealing at ${to}B!`,
-        zh: safe ? `盜壘成功！（${to}壘）` : `盜壘刺殺！（${to}壘）`,
+        type: 'steal', safe, from, to, runner, halfOver, anim, big: true, prob: pct, held: pk > 0,
+        text: safe ? `Stolen base! (${to}B · ${pct}%${heldTagEn})` : `Caught stealing at ${to}B! (${pct}%${heldTagEn})`,
+        zh: safe ? `盜壘成功！（${to}壘 · 成功率 ${pct}%${heldTagZh}）` : `盜壘刺殺！（${to}壘 · 成功率 ${pct}%${heldTagZh}）`,
       };
+    }
+    attemptPickoff(baseNum, runnerArmedSteal) {
+      const idx = baseNum - 1;
+      if (idx < 0 || idx > 2 || !this.bases[idx]) return null;
+      const runner = this.bases[idx];
+      const p = this.pitcher;
+      if (!this.pickoffs) this.pickoffs = [0, 0, 0];
+      const prevPk = this.pickoffs[idx] || 0;
+      this.pickoffs[idx] = prevPk + 1;
+      p.energy = Math.max(0, p.energy - 0.8);
+
+      let outProb = 0.09
+        + (p.throws === 'L' && baseNum === 1 ? 0.06 : 0)
+        + ((p.fld != null ? p.fld : 62) - 62) * 0.0015
+        + (p.ctrl - 65) * 0.001
+        - (runner.spd - 65) * 0.0015
+        - Math.min(prevPk, 2) * 0.025;
+      if (runnerArmedSteal) outProb += 0.22;
+      outProb = clamp(outProb, 0.03, 0.45);
+      const errProb = clamp(0.012 + (100 - p.ctrl) * 0.0003 + (p.energy < 30 ? 0.015 : 0), 0.008, 0.045);
+
+      const roll = rand();
+      let out = false, error = false, safe = false, halfOver = false, scored = [];
+      if (roll < outProb) {
+        out = true;
+        this.bases[idx] = null;
+        this.pickoffs[idx] = 0;
+        this.outs++;
+        p.g.outs++;
+        if (this.outs >= 3) {
+          this.outs = 3;
+          this.bases = [null, null, null];
+          this.pickoffs = [0, 0, 0];
+          halfOver = true;
+          this.needHalfEnd = true;
+        }
+      } else if (roll < outProb + errProb) {
+        error = true;
+        this.fld.errors++;
+        this.bases[idx] = null;
+        this.pickoffs[idx] = 0;
+        if (baseNum === 3) {
+          scored = [runner];
+          this.scoreRuns(scored, null);
+        } else {
+          // Advance runner 1 base on wild pickoff throw (clear destination if empty)
+          const dst = baseNum;
+          if (!this.bases[dst]) {
+            this.bases[dst] = runner;
+            this.pickoffs[dst] = 0;
+          } else {
+            this.bases[idx] = runner;
+          }
+        }
+      } else {
+        safe = true;
+      }
+
+      const fielders = this.fielders();
+      const coverPos = baseNum === 1 ? '1B' : (baseNum === 2 ? 'SS' : '3B');
+      const bag = E.BASES[baseNum];
+      const nextBag = E.BASES[(baseNum + 1) % 4];
+      const leadDist = runnerArmedSteal ? 11.5 : Math.max(4.0, 6.2 - prevPk * 1.4);
+      const lx = bag.x + (baseNum === 1 ? -leadDist * 0.65 : (baseNum === 2 ? -leadDist * 0.65 : leadDist * 0.65));
+      const lz = bag.z + (baseNum === 1 ? leadDist * 0.65 : (baseNum === 2 ? -leadDist * 0.45 : -leadDist * 0.65));
+      const thrT = baseNum === 2 ? 0.92 : 0.78;
+      const anim = {
+        ball: [{ t: 0, x: 0, y: 5.5, z: 60.5 }, { t: 0.25, x: 0, y: 5.2, z: 60.5 }],
+        fielders: {}, runners: [], throws: [],
+        dur: error ? 2.85 : 2.15,
+        catchT: error ? 0 : thrT,
+        fielder: coverPos,
+        field: fielders.map(f => ({ pos: f.pos, x: f.x, z: f.z })),
+      };
+      fielders.forEach(f => { anim.fielders[f.pos] = [{ t: 0, x: f.x, z: f.z }]; });
+      const moveF = (pos, t0, x, z, spd) => {
+        const arr = anim.fielders[pos]; if (!arr) return;
+        const last = arr[arr.length - 1];
+        const d = hyp(x - last.x, z - last.z);
+        if (d < 1.5) return;
+        arr.push({ t: t0, x: last.x, z: last.z }, { t: t0 + d / spd, x, z });
+      };
+      moveF(coverPos, 0.05, bag.x, bag.z, 22);
+      if (baseNum === 1) moveF('RF', 0.2, 138, 128, 22);
+      else if (baseNum === 2) moveF('CF', 0.2, 0, 210, 22);
+      else moveF('LF', 0.2, -138, 128, 22);
+
+      const errTo = error ? { x: bag.x + (bag.x - 0) * 0.48 + (baseNum === 2 ? 12 : 0), z: bag.z + (bag.z - 60.5) * 0.48 } : bag;
+      anim.throws.push({ t0: 0.25, t1: error ? thrT + 0.35 : thrT, from: { x: 0, z: 60.5 }, to: errTo, fromPos: 'P', toPos: error ? 'OF' : coverPos });
+
+      if (error && (scored.length || this.bases[baseNum] === runner)) {
+        anim.runners.push({ p: runner, keys: [{ t: 0, x: lx, z: lz }, { t: 0.55, x: bag.x, z: bag.z }, { t: 2.35, x: nextBag.x, z: nextBag.z }], slide: true });
+      } else {
+        anim.runners.push({ p: runner, keys: [{ t: 0, x: lx, z: lz }, { t: out ? thrT + 0.1 : thrT - 0.12, x: bag.x, z: bag.z }], out, slide: true });
+      }
+      [1, 2, 3].forEach(b => {
+        if (b !== baseNum && this.bases[b - 1]) {
+          anim.runners.push({ p: this.bases[b - 1], keys: [{ t: 0, ...E.BASES[b] }] });
+        }
+      });
+
+      const baseZh = ['', '一', '二', '三'][baseNum];
+      let text, zh;
+      if (out) {
+        text = `Picked off at ${baseNum}B!${runnerArmedSteal ? ' (Caught leaning)' : ''}`;
+        zh = `牽制${baseZh}壘出局！${runnerArmedSteal ? '（抓到離壘過遠）' : ''}`;
+      } else if (error) {
+        text = `Pickoff throwing error! Runner advances${scored.length ? ' (run scores)' : ''}`;
+        zh = `牽制暴傳失誤！跑者進壘${scored.length ? '（得分）' : ''}`;
+      } else {
+        text = `Pickoff attempt to ${baseNum}B · Safe`;
+        zh = `牽制${baseZh}壘 · 回壘安全`;
+      }
+      return { type: 'pickoff', base: baseNum, runner, out, error, safe, halfOver, scored, anim, big: out || error, text, zh, pickCount: this.pickoffs[idx] || prevPk + 1 };
+    }
+    cpuWantSteal() {
+      const target = this.canSteal();
+      if (!target || this.outs >= 2 && target.from === 2) return false;
+      const prob = this.stealSuccessProb(target.from, null);
+      if (prob < 0.56 || target.runner.spd < 62) return false;
+      const p = clamp((prob - 0.50) * 0.42 + (target.runner.spd - 62) * 0.004, 0.03, 0.28);
+      return rand() < p;
+    }
+    cpuWantPickoff(userStealArmed) {
+      const occ = this.canPickoff();
+      if (!occ.length) return null;
+      const target = this.canSteal();
+      const b = target ? target.from : occ[0];
+      if ((this.pickoffs && this.pickoffs[b - 1]) >= 2) return null;
+      const runner = this.bases[b - 1];
+      let p = 0.03 + (runner.spd >= 76 ? 0.10 : (runner.spd >= 66 ? 0.05 : 0));
+      if (userStealArmed && b === (target && target.from)) p += 0.22;
+      if (this.pitcher.throws === 'L' && b === 1) p += 0.06;
+      return rand() < clamp(p, 0, 0.38) ? b : null;
     }
     availablePitchers() { const t = this.fld; return t.bullpen.concat(t.rotation).filter(x => !t.usedPitchers.includes(x)); }
     registerPitch() { const p = this.pitcher; p.g.pitches++; p.energy = Math.max(0, p.energy - 100 / (15 + p.stam)); }
@@ -484,6 +650,7 @@
       if (kind === 'walk') { b.g.bb++; p.g.pbb++; }
       const adv = advanceForced(this.bases, b);
       this.bases = adv.bases;
+      this.pickoffs = [0, 0, 0];
       this.scoreRuns(adv.scored, b);
       return this.endPA({ type: 'walk', text: 'Walk', zh: '四壞球保送', big: true });
     }
@@ -506,6 +673,7 @@
       if (this.outs >= 3 && pl.noRunsOn3) scored = [];
       if (this.outs >= 3) this.outs = 3;
       this.bases = this.outs >= 3 ? [null, null, null] : pl.bases;
+      this.pickoffs = [0, 0, 0];
       this.scoreRuns(scored, pl.rbi ? b : null);
       pl.runs = scored.length;
       return this.endPA(pl);
@@ -523,7 +691,7 @@
     finishHalf() {
       if (!this.needHalfEnd) return;
       this.needHalfEnd = false;
-      this.outs = 0; this.bases = [null, null, null]; this.balls = 0; this.strikes = 0; this.newHalf = true; this.paFresh = true;
+      this.outs = 0; this.bases = [null, null, null]; this.pickoffs = [0, 0, 0]; this.balls = 0; this.strikes = 0; this.newHalf = true; this.paFresh = true;
       if (this.half === 0) {
         if (this.inning >= this.opt.innings && this.teams[1].runs > this.teams[0].runs) { this.over = true; this.teams[1].line.push('X'); return; }
         this.half = 1; this.teams[1].line.push(0);

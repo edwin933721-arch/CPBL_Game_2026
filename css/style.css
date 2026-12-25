@@ -59,7 +59,7 @@ code { background: rgba(255,255,255,.12); padding: 1px 5px; border-radius: 4px; 
 .tcard .te { font-size: 11px; opacity: .9; }
 .sp { display: block; margin-top: 12px; font-size: 14px; }
 select { font: inherit; font-size: 15px; padding: 6px 8px; border-radius: 6px; margin-left: 8px; background: #13234a; color: #fff; border: 1px solid rgba(255,255,255,.3); }
-.setup-opts { display: flex; gap: 30px; margin: 18px 0; font-size: 16px; }
+.setup-opts { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 26px; margin: 16px 0; font-size: 16px; }
 .setup-btns { display: flex; gap: 14px; justify-content: center; margin-top: 8px; }
 .howto-cols { display: flex; gap: 30px; max-width: 1150px; text-align: left; font-size: 16px; line-height: 1.5; margin-bottom: 18px; }
 .howto-cols > div { flex: 1; background: rgba(255,255,255,.05); padding: 6px 20px 10px; border-radius: 12px; }
@@ -167,6 +167,7 @@ table.box .rhe { font-weight: 900; background: rgba(255,255,255,.06); }
 .abtn:hover:not(:disabled) { border-color: #ffd740; transform: translateY(-1px); }
 .abtn.active-pwr { background: linear-gradient(180deg, #ff5722, #bf360c); border-color: #ffea00; box-shadow: 0 0 14px rgba(255,87,34,.75); }
 .abtn.active-steal { background: linear-gradient(180deg, #ffc107, #ff8f00); color: #111; border-color: #fff; box-shadow: 0 0 14px rgba(255,193,7,.75); }
+.abtn.active-timing { background: linear-gradient(180deg, #00897b, #004d40); border-color: #64ffda; box-shadow: 0 0 12px rgba(100,255,218,.6); }
 .abtn:disabled { opacity: .38; cursor: not-allowed; }
 
 .pp-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 16px; border-radius: 4px; font-size: 10px; font-weight: 900; color: #111; padding: 0 3px; text-shadow: none; vertical-align: middle; }

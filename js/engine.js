@@ -143,7 +143,7 @@
   // ------------------------------------------------------------------ game
   class Game {
     constructor(awayDef, homeDef, opt) {
-      this.opt = Object.assign({ innings: 9, userSide: 1, role: 'both', difficulty: 'veteran', awaySP: 0, homeSP: 0 }, opt || {});
+      this.opt = Object.assign({ innings: 9, userSide: 1, role: 'both', batMode: 'zone', difficulty: 'veteran', awaySP: 0, homeSP: 0 }, opt || {});
       this.teams = [
         E.buildTeam(awayDef, this.opt.awayLineup, this.opt.awayBench),
         E.buildTeam(homeDef, this.opt.homeLineup, this.opt.homeBench),
@@ -379,7 +379,36 @@
       const rx = 0.40 * (0.8 + b.con * 0.004) * d.pci * (type === 'power' ? 0.8 : 1);
       return { rx, ry: rx * 0.8 };
     }
-    userContact(pitch, pci, tn, type) {
+    userTimingContact(pitch, tn, type) {
+      const b = this.batter, Z = E.ZONE, d = E.DIFF[this.opt.difficulty];
+      const ox = Math.max(0, Z.x0 - pitch.loc.x, pitch.loc.x - Z.x1);
+      const oy = Math.max(0, Z.y0 - pitch.loc.y, pitch.loc.y - Z.y1);
+      const out = hyp(ox, oy);
+      if (type === 'bunt') {
+        if (out > 0.65) return { miss: true, reason: 'missed' };
+        const sdO = 0.28 + out * 0.65;
+        const off = gauss() * sdO, dx = gauss() * sdO * 0.7;
+        if (hyp(off, dx) > 1) return { miss: true, reason: 'missed' };
+        return this.battedBall(pitch, off, 0, dx, 'bunt');
+      }
+      if (Math.abs(tn) > 1) return { miss: true, reason: tn < 0 ? 'early' : 'late' };
+      if (out > 0.90) return { miss: true, reason: 'missed' };
+      const zx = (Z.x0 + Z.x1) / 2, zy = (Z.y0 + Z.y1) / 2;
+      const edgeDist = hyp((pitch.loc.x - zx) / ((Z.x1 - Z.x0) / 2), (pitch.loc.y - zy) / ((Z.y1 - Z.y0) / 2));
+      let sdO = clamp(0.56 + (65 - b.con) * 0.0055 + (pitch.rating - 65) * 0.003 + edgeDist * 0.16 - (d.pci - 1) * 0.25, 0.30, 0.90);
+      if (Math.abs(tn) <= 0.25 && out === 0) sdO *= 0.80;
+      else if (Math.abs(tn) > 0.65) sdO *= 1.38;
+      if (type === 'power') sdO *= 1.24;
+      if (out > 0) {
+        const eyeHelp = clamp((b.eye - 55) * 0.003, -0.08, 0.12);
+        sdO += out * (1.35 - eyeHelp);
+      }
+      const off = gauss() * sdO, dx = gauss() * sdO * 0.72;
+      if (hyp(off, dx) > 1) return { miss: true, reason: 'missed' };
+      return this.battedBall(pitch, off, tn, dx, type);
+    }
+    userContact(pitch, pci, tn, type, batMode) {
+      if ((batMode || this.opt.batMode) === 'timing') return this.userTimingContact(pitch, tn, type);
       if (type === 'bunt') {
         const { rx, ry } = this.pciSize('normal');
         const dx = (pitch.loc.x - pci.x) / (rx * 1.2), dy = (pitch.loc.y - pci.y) / (ry * 1.2);

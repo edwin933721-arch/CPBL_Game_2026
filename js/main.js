@@ -86,6 +86,11 @@
   let shiftHeld = false;
   let stealArmed = false;
   let pciStyle = 'bat'; // 'bat' | 'frame'
+  let batMode = 'zone'; // 'zone' | 'timing'
+  try {
+    const savedBm = localStorage.getItem('cpbl_bat_mode');
+    if (savedBm === 'timing' || savedBm === 'zone') batMode = savedBm;
+  } catch (e) {}
   let hitStop = 0;
   let lastTimingTn = null;
   let touchMode = ('ontouchstart' in window) || ((navigator.maxTouchPoints || 0) > 0);
@@ -145,6 +150,17 @@
     svg += `</svg>`;
     return svg;
   }
+  function setBatMode(m) {
+    batMode = m === 'timing' ? 'timing' : 'zone';
+    try { localStorage.setItem('cpbl_bat_mode', batMode); } catch (e) {}
+    if (game) game.opt.batMode = batMode;
+    if ($('optBatMode')) $('optBatMode').value = batMode;
+    updateBatActionsUI();
+    if (game && game.isUserBatting() && ['bat_wait', 'windup', 'flight'].includes(state)) {
+      setHint(I.t(batMode === 'timing' ? 'batTimingHint' : 'batHint'));
+    }
+  }
+
   function updateBatActionsUI() {
     const bar = $('batActions');
     if (!bar) return;
@@ -163,8 +179,16 @@
       stBtn.classList.toggle('active-steal', stealArmed && can);
       stBtn.textContent = I.t('stealBtn');
     }
+    const bmBtn = $('batModeBtn');
+    if (bmBtn) {
+      bmBtn.classList.toggle('active-timing', batMode === 'timing');
+      bmBtn.textContent = I.t(batMode === 'timing' ? 'batModeTimingBtn' : 'batModeZoneBtn');
+    }
     const pciBtn = $('pciToggleBtn');
-    if (pciBtn) pciBtn.textContent = I.t(pciStyle === 'bat' ? 'pciBatBtn' : 'pciFrameBtn');
+    if (pciBtn) {
+      pciBtn.classList.toggle('hidden', batMode === 'timing');
+      pciBtn.textContent = I.t(pciStyle === 'bat' ? 'pciBatBtn' : 'pciFrameBtn');
+    }
   }
 
   // ------------------------------------------------------------------ scaling & coords
@@ -257,6 +281,8 @@
     $('setupTitle').textContent = I.t(mode === 'watch' ? 'watchTitle' : 'setupTitle');
     $('diffLabel').classList.toggle('hidden', mode === 'watch');
     if ($('roleLabel')) $('roleLabel').classList.toggle('hidden', mode === 'watch');
+    if ($('batModeLabel')) $('batModeLabel').classList.toggle('hidden', mode === 'watch');
+    if ($('optBatMode')) $('optBatMode').value = batMode;
     document.querySelectorAll('.you').forEach(el => el.classList.toggle('hidden', mode === 'watch'));
   }
 
@@ -501,7 +527,7 @@
     const awayDraft = cfg.awayDraft || customRosters[awayDef.id] || null;
     const homeDraft = cfg.homeDraft || customRosters[homeDef.id] || null;
     game = new E.Game(awayDef, homeDef, {
-      innings: mpInningsVal, userSide, role: 'both', difficulty: 'veteran', mp: true,
+      innings: mpInningsVal, userSide, role: 'both', batMode, difficulty: 'veteran', mp: true,
       awaySP: mpAwaySPIdx, homeSP: mpHomeSPIdx,
       awayLineup: awayDraft ? awayDraft.lineup.map(r => r.slice()) : null,
       awayBench: awayDraft ? awayDraft.bench.map(r => r.slice()) : null,
@@ -567,7 +593,7 @@
     curPitch = game.makePitch(msg.type, msg.target, msg.quality, 0.9);
     mittPos = { x: E.clamp(msg.target.x, -1.1, 1.1), y: E.clamp(msg.target.y, 1.2, 3.8) };
     flightScale = 1.55;
-    setHint(I.t('batHint'));
+    setHint(I.t(batMode === 'timing' ? 'batTimingHint' : 'batHint'));
     startWindup();
   }
 
@@ -578,7 +604,7 @@
     swingTaken = true;
     stealArmed = !!msg.steal;
     E.seedRng(msg.resolveSeed);
-    const contact = msg.swung ? game.userContact(curPitch, msg.pci, msg.tn, msg.type) : null;
+    const contact = msg.swung ? game.userContact(curPitch, msg.pci, msg.tn, msg.type, msg.batMode || 'zone') : null;
     if (msg.swung) swingAnim = 0;
     finishPitch(contact, msg.swung, msg.tn);
   }
@@ -675,6 +701,7 @@
     const innings = +$('optInnings').value || 9;
     const difficulty = $('optDiff').value || 'veteran';
     const role = mode === 'watch' ? 'both' : ($('optRole') ? $('optRole').value : 'both');
+    if (mode !== 'watch' && $('optBatMode')) setBatMode($('optBatMode').value);
     if (mode === 'watch') {
       userSide = null;
     } else {
@@ -685,7 +712,7 @@
     const awayDraft = customRosters[awayDef.id];
     const homeDraft = customRosters[homeDef.id];
     game = new E.Game(awayDef, homeDef, {
-      innings, userSide, role, difficulty, awaySP, homeSP,
+      innings, userSide, role, batMode, difficulty, awaySP, homeSP,
       awayLineup: awayDraft ? awayDraft.lineup.map(r => r.slice()) : null,
       awayBench: awayDraft ? awayDraft.bench.map(r => r.slice()) : null,
       homeLineup: homeDraft ? homeDraft.lineup.map(r => r.slice()) : null,
@@ -800,7 +827,7 @@
         flightScale = E.DIFF[game.opt.difficulty].time;
         state = 'bat_wait';
         timer = 0.75 + Math.random() * 0.45;
-        setHint(I.t('batHint'));
+        setHint(I.t(batMode === 'timing' ? 'batTimingHint' : 'batHint'));
       }
     } else {
       // watch mode
@@ -904,13 +931,14 @@
       const resolveSeed = randSeed();
       E.seedRng(resolveSeed);
       const pciSnap = { ...pci };
-      const contact = game.userContact(curPitch, pciSnap, tn, effType);
-      MP.send({ t: 'swing', swung: true, type: effType, pci: pciSnap, tn, steal: stealArmed, resolveSeed });
-      swingPendingResult = { contact, swung: true, tn, resolveSeed, pci: pciSnap, effType };
+      const bmSnap = batMode;
+      const contact = game.userContact(curPitch, pciSnap, tn, effType, bmSnap);
+      MP.send({ t: 'swing', swung: true, type: effType, pci: pciSnap, tn, steal: stealArmed, resolveSeed, batMode: bmSnap });
+      swingPendingResult = { contact, swung: true, tn, resolveSeed, pci: pciSnap, effType, batMode: bmSnap };
       if (flightU >= 0.88) finishPitch(contact, true, tn);
       return;
     }
-    const contact = game.userContact(curPitch, pci, tn, effType);
+    const contact = game.userContact(curPitch, pci, tn, effType, batMode);
     swingPendingResult = { contact, swung: true, tn };
     // If very close to plate, resolve immediately for crisp feedback
     if (flightU >= 0.88) {
@@ -1611,6 +1639,10 @@
       releasePitchMeter();
       return;
     }
+    if (game && game.isUserBatting() && batMode === 'timing' && (state === 'flight' || (state === 'windup' && pitcherPhase > 0.72))) {
+      userSwing('normal');
+      return;
+    }
     applyTouchAim(t.clientX, t.clientY);
   }, { passive: false });
 
@@ -1699,9 +1731,14 @@
         S.click();
         updateBatActionsUI();
       } else if (e.code === 'KeyP') {
-        pciStyle = pciStyle === 'bat' ? 'frame' : 'bat';
+        if (batMode !== 'timing') {
+          pciStyle = pciStyle === 'bat' ? 'frame' : 'bat';
+          S.click();
+          updateBatActionsUI();
+        }
+      } else if (e.code === 'KeyV') {
         S.click();
-        updateBatActionsUI();
+        setBatMode(batMode === 'timing' ? 'zone' : 'timing');
       } else if (e.code === 'KeyG') {
         if (game.canSteal()) {
           stealArmed = !stealArmed;
@@ -1837,6 +1874,8 @@
   });
   if ($('rosterBtn')) $('rosterBtn').addEventListener('click', () => { S.init(); S.click(); openRosterFromGame(); });
   if ($('pwrToggleBtn')) $('pwrToggleBtn').addEventListener('click', e => { e.stopPropagation(); S.init(); S.click(); powerMode = !powerMode; updateBatActionsUI(); updateTouchPadUI(); });
+  if ($('batModeBtn')) $('batModeBtn').addEventListener('click', e => { e.stopPropagation(); S.init(); S.click(); setBatMode(batMode === 'timing' ? 'zone' : 'timing'); });
+  if ($('optBatMode')) $('optBatMode').addEventListener('change', () => { S.init(); S.click(); setBatMode($('optBatMode').value); });
   if ($('pciToggleBtn')) $('pciToggleBtn').addEventListener('click', e => { e.stopPropagation(); S.init(); S.click(); pciStyle = pciStyle === 'bat' ? 'frame' : 'bat'; updateBatActionsUI(); });
   if ($('stealBtn')) $('stealBtn').addEventListener('click', e => { e.stopPropagation(); S.init(); if (game && game.canSteal()) { stealArmed = !stealArmed; S.click(); updateBatActionsUI(); } });
   if ($('todBtn')) $('todBtn').addEventListener('click', () => { S.init(); cycleTimeOfDay(); });
@@ -1908,7 +1947,7 @@
       else if (state === 'pitch_meter') setHint(I.t('pitchMeterHint'));
       else if (state === 'mp_wait_pitch') setHint(I.t('mpWaitPitch'));
       else if (mpWaitSwing) setHint(I.t('mpWaitSwing'));
-      else if (game.isUserBatting() && ['bat_wait', 'windup', 'flight'].includes(state)) setHint(I.t('batHint'));
+      else if (game.isUserBatting() && ['bat_wait', 'windup', 'flight'].includes(state)) setHint(I.t(batMode === 'timing' ? 'batTimingHint' : 'batHint'));
       else if (mode === 'watch') setHint(I.t('watchHint'));
       else if (['banner', 'result', 'field'].includes(state)) setHint(I.t('skipHint'));
       else setHint('');
@@ -1995,7 +2034,7 @@
         if (mode === 'mp' && swingPendingResult.resolveSeed != null) {
           E.seedRng(swingPendingResult.resolveSeed);
           const c = swingPendingResult.swung
-            ? game.userContact(curPitch, swingPendingResult.pci, swingPendingResult.tn, swingPendingResult.effType)
+            ? game.userContact(curPitch, swingPendingResult.pci, swingPendingResult.tn, swingPendingResult.effType, swingPendingResult.batMode || 'zone')
             : null;
           finishPitch(c, swingPendingResult.swung, swingPendingResult.tn);
         } else {
@@ -2082,7 +2121,7 @@
     }
     const isBatting = game.isUserBatting();
     const isPitching = game.isUserPitching();
-    const showPci = isBatting && ['bat_wait', 'mp_wait_pitch', 'windup', 'flight'].includes(state);
+    const showPci = isBatting && batMode !== 'timing' && ['bat_wait', 'mp_wait_pitch', 'windup', 'flight'].includes(state);
     const showTarget = isPitching && (state === 'pitch_aim' || state === 'pitch_meter');
     const effPower = showPci && (powerMode || shiftHeld);
     // Progressive Power Pros pitch landing prediction (readable early line, converges smoothly to true spot!)
